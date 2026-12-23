@@ -512,3 +512,21 @@
 
 /* ---- interactive things point ---- */
 .el.link:not(.on), .el.wiki:not(.on), .ed .fn:not(.on), .el.xref[data-label]:not(.on), .el.img, .iw, .tk { cursor: pointer; }
+
+/* Keep prose fluid and contain wide source/preview content within the note. */
+.ed { overflow-wrap: anywhere; }
+.bw.t { overflow-x: auto; }
+.bw th { overflow-wrap: anywhere; }
+.iw img.missing { min-width: min(12em, 100%); }
+@media (max-width: 63.99rem) {
+  .ed {
+    --gutter: max(clamp(16px, 4vw, 32px), calc((100% - var(--measure)) / 2), env(safe-area-inset-left), env(safe-area-inset-right));
+    padding-top: 24px;
+    padding-bottom: max(35dvh, 80px + env(safe-area-inset-bottom));
+  }
+  .bw th, .bw td { padding-right: 12px; }
+}
+
+@media (min-width: 64rem) and (pointer: coarse) {
+  .ed { padding-top: calc(var(--chrome-height) + 24px); }
+}

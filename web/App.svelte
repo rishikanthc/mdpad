@@ -276,7 +276,7 @@
    *  give it back to the note, where it was, without scrolling. */
   function onFocusOut(e: FocusEvent) {
     // Not when the note itself lets go (a deliberate blur, the window).
-    if (e.relatedTarget || !ready || e.target === surface) return;
+    if (e.relatedTarget || !ready || e.target === surface || window.matchMedia('(pointer: coarse)').matches) return;
     requestAnimationFrame(() => {
       if (!document.hasFocus() || help?.open || sw) return;
       const a = document.activeElement;
@@ -416,13 +416,18 @@
   }
 
   // On a touch screen: two fingers down, moved mostly sideways.
-  let touch: { x: number; y: number } | null = null;
+  let touch: { x: number; y: number; distance: number } | null = null;
   const mid = (t: TouchList) => ({ x: (t[0].clientX + t[1].clientX) / 2, y: (t[0].clientY + t[1].clientY) / 2 });
   function onTouchStart(e: TouchEvent) {
-    touch = e.touches.length === 2 ? mid(e.touches) : null;
+    typing = false;
+    touch = e.touches.length === 2 && (e.target as Element).closest('.scroll')
+      ? { ...mid(e.touches), distance: Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY) }
+      : null;
   }
   function onTouchMove(e: TouchEvent) {
     if (!touch || e.touches.length !== 2) return;
+    const distance = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+    if (Math.abs(distance - touch.distance) > 15) { touch = null; return; }
     const m = mid(e.touches);
     const dx = m.x - touch.x;
     if (Math.abs(dx) > 80 && Math.abs(dx) > 2 * Math.abs(m.y - touch.y)) {
@@ -564,7 +569,7 @@
   function toggleOutline() {
     if (narrow) drawer = !drawer;
     else settings.outline = !settings.outline;
-    if (showContents) outline = z.outline();
+    if (narrow ? drawer : settings.outline) outline = z.outline();
   }
 
   function toggleTheme() {
@@ -652,6 +657,17 @@
   onMount(() => {
     const mq = window.matchMedia(NARROW);
     const onMq = () => (narrow = mq.matches);
+    // iOS can resize/pan the visual viewport without resizing the layout viewport.
+    const viewport = window.visualViewport;
+    const fitViewport = () => {
+      if (viewport && viewport.scale !== 1) return; // Keep native pinch zoom.
+      document.documentElement.style.setProperty('--viewport-height', `${viewport?.height ?? window.innerHeight}px`);
+      document.documentElement.style.setProperty('--viewport-top', `${viewport?.offsetTop ?? 0}px`);
+    };
+    fitViewport();
+    viewport?.addEventListener('resize', fitViewport);
+    viewport?.addEventListener('scroll', fitViewport);
+    window.addEventListener('resize', fitViewport);
     mq.addEventListener('change', onMq);
     const flush = () => {
       if (document.hidden) save();
@@ -691,7 +707,7 @@
       refreshInfo();
       ready = true;
       busy = false;
-      ed.focus();
+      if (!window.matchMedia('(pointer: coarse)').matches) ed.focus();
       if (saved?.scroll) ed.scrollTop = saved.scroll;
     })().catch((err) => {
       console.error(err);
@@ -700,6 +716,9 @@
 
     return () => {
       mq.removeEventListener('change', onMq);
+      viewport?.removeEventListener('resize', fitViewport);
+      viewport?.removeEventListener('scroll', fitViewport);
+      window.removeEventListener('resize', fitViewport);
       document.removeEventListener('visibilitychange', flush);
       window.removeEventListener('pagehide', save);
       window.removeEventListener('wheel', onSwitcherWheel, { capture: true });
@@ -711,6 +730,7 @@
 
 <svelte:window onkeydown={onKey} onmousemove={onMouseMove} onmousedown={onMouseDown} onmouseup={onMouseUp} onauxclick={(e) => (sw || e.button === 1) && e.preventDefault()} onwheel={onWheel} ontouchstart={onTouchStart} ontouchmove={onTouchMove} ondragover={onWindowDrag} ondrop={onWindowDrag} onfocusout={onFocusOut} />
 
+<div class="workspace">
 <div class="progress" class:done={!busy} style:transform="scaleX({progress})" aria-hidden="true"></div>
 
 {#if sw}
@@ -724,7 +744,7 @@
   <button class:on={showContents} title="Contents ({M} .)" aria-label="Contents" aria-pressed={showContents} onclick={toggleOutline}>
     <svg class="i" viewBox="0 0 24 24"><path d="M4 6h16M4 12h10M4 18h13" /></svg>
   </button>
-  <div class="anchor">
+  <div class="anchor secondary">
     <button class:on={pop === 'copy'} title="Copy" aria-label="Copy" aria-haspopup="menu" aria-expanded={pop === 'copy'} onclick={() => (pop = pop === 'copy' ? '' : 'copy')}>
       <svg class="i" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2.5" /><path d="M15 9V6.5A2.5 2.5 0 0 0 12.5 4h-6A2.5 2.5 0 0 0 4 6.5v6A2.5 2.5 0 0 0 6.5 15H9" /></svg>
     </button>
@@ -735,7 +755,7 @@
       </div>
     {/if}
   </div>
-  <div class="anchor">
+  <div class="anchor secondary">
     <button class:on={pop === 'image'} title="Insert image (Alt I)" aria-label="Insert image" aria-haspopup="dialog" aria-expanded={pop === 'image'} onclick={openImage}>
       <svg class="i" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="2.5" /><circle cx="9.5" cy="10" r="1.6" /><path d="m5 17 4.5-4.5 3.5 3.5 2.5-2.5L19.5 18" /></svg>
     </button>
@@ -751,10 +771,10 @@
     {/if}
   </div>
   <input bind:this={fileInput} type="file" accept="image/*" multiple hidden onchange={chooseFiles} />
-  <button title="Download .md (⇧{M} S)" aria-label="Download Markdown" onclick={download}>
+  <button class="secondary" title="Download .md (⇧{M} S)" aria-label="Download Markdown" onclick={download}>
     <svg class="i" viewBox="0 0 24 24"><path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19h14" /></svg>
   </button>
-  <button title="Clear note" aria-label="Clear note" onclick={clear}>
+  <button class="secondary" title="Clear note" aria-label="Clear note" onclick={clear}>
     <svg class="i" viewBox="0 0 24 24"><path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12" /></svg>
   </button>
   <div class="anchor">
@@ -763,6 +783,14 @@
     </button>
     {#if pop === 'more'}
       <div class="pop" role="menu">
+        <div class="mobile-actions">
+          <button role="menuitem" onclick={openImage}>Insert image</button>
+          <button role="menuitem" onclick={download}>Download Markdown</button>
+          <button role="menuitem" onclick={() => copy(false)}>Copy as Markdown</button>
+          <button role="menuitem" onclick={() => copy(true)}>Copy as plain text</button>
+          <button role="menuitem" onclick={clear}>Clear note</button>
+          <hr />
+        </div>
         <div class="grp">Type</div>
         <div class="seg" role="radiogroup" aria-label="Type">
           {#each MODES as [m, label, family] (m)}
@@ -797,6 +825,7 @@
 {#if pop}<button class="scrim" aria-label="Close" onclick={() => (pop = '')}></button>{/if}
 
 {#if ready && showContents}
+  {#if narrow}<button class="contents-scrim" aria-label="Close contents" onclick={toggleOutline}></button>{/if}
   <Contents headings={outline} {scroller} {narrow} hush={typing} locate={(y) => ed.offsetAtY(y)} onjump={jump} />
 {/if}
 
@@ -811,7 +840,7 @@
 {/if}
 {#if toastMsg}<div class="toast" role="status">{toastMsg}</div>{/if}
 
-<dialog bind:this={help} onclose={() => ed?.focus(false)}>
+<dialog bind:this={help} onclose={() => { if (!window.matchMedia('(pointer: coarse)').matches) ed?.focus(false); }}>
   <h2>Shortcuts</h2>
   <table>
     <tbody>
@@ -836,19 +865,21 @@
   <p class="muted">Notes save to this browser as you type.</p>
   <form method="dialog"><button>Close</button></form>
 </dialog>
+</div>
 
 <style>
-  .scroll { position: fixed; inset: 0; overflow: auto; overscroll-behavior: contain; overscroll-behavior-x: none; opacity: 0; transition: opacity 0.35s ease; }
+  .workspace { position: fixed; top: var(--viewport-top, 0px); left: 0; width: 100%; height: var(--viewport-height, 100dvh); isolation: isolate; }
+  .scroll { position: absolute; inset: 0; overflow: auto; overscroll-behavior: contain; overscroll-behavior-x: none; opacity: 0; transition: opacity 0.35s ease; }
   .scroll.ready { opacity: 1; }
 
   .progress {
-    position: fixed; top: 0; left: 0; right: 0; height: 2px; z-index: 80;
+    position: absolute; top: 0; left: 0; right: 0; height: 2px; z-index: 80;
     background: var(--accent); transform-origin: 0 50%; transition: transform 0.2s ease, opacity 0.4s ease 0.15s;
   }
   .progress.done { opacity: 0; }
 
   .tools {
-    position: fixed; top: 14px; right: 16px; z-index: 40;
+    position: absolute; top: calc(14px + env(safe-area-inset-top)); right: max(16px, env(safe-area-inset-right)); z-index: 40;
     display: flex; gap: 2px; padding: 3px;
     border-radius: 11px;
     background: color-mix(in srgb, var(--bg) 82%, transparent);
@@ -865,7 +896,7 @@
   .tools button.on { color: var(--accent); }
   .anchor { position: relative; }
   .pop {
-    position: absolute; right: 0; top: 38px; z-index: 45; min-width: 252px; padding: 5px;
+    position: absolute; right: 0; top: 38px; z-index: 45; min-width: 252px; max-height: calc(var(--viewport-height, 100dvh) - 80px - env(safe-area-inset-top)); overflow-y: auto; overscroll-behavior: contain; padding: 5px;
     background: var(--bg); border: 1px solid var(--ui); border-radius: 10px; box-shadow: var(--shadow);
   }
   .pop button, .pop label {
@@ -880,7 +911,7 @@
   .pop.image input {
     flex: 1; min-width: 0; height: 32px; padding: 0 10px;
     border: 1px solid var(--ui-2); border-radius: 7px; background: var(--bg); color: var(--tx);
-    font: 13px var(--sans); outline: none;
+    font: 16px var(--sans); outline: none;
   }
   .pop.image input:focus { border-color: var(--accent); }
   .pop.image .go { width: auto; height: 32px; padding: 0 12px; background: var(--tx-strong); color: var(--bg); border-radius: 7px; }
@@ -914,10 +945,10 @@
   .switch:checked::after { transform: translateX(12px); }
   .switch:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   .pop hr { border: 0; border-top: 1px solid var(--ui); margin: 4px 2px; }
-  .scrim { position: fixed; inset: 0; z-index: 39; background: transparent; border: 0; cursor: default; }
+  .scrim { position: absolute; inset: 0; z-index: 39; background: transparent; border: 0; cursor: default; }
 
   .count {
-    position: fixed; right: 20px; bottom: 14px; z-index: 20; pointer-events: none;
+    position: absolute; right: 20px; bottom: max(14px, env(safe-area-inset-bottom)); z-index: 20; pointer-events: none;
     font-size: 12px; color: var(--tx-3); font-variant-numeric: tabular-nums; letter-spacing: 0.01em;
     opacity: 0; transition: opacity 0.3s ease;
   }
@@ -926,18 +957,57 @@
   .tools.hush, .count.hush { opacity: 0; transition: opacity 0.6s ease; }
 
   .toast {
-    position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%); z-index: 50;
+    position: absolute; left: 50%; bottom: 28px; transform: translateX(-50%); z-index: 50;
     padding: 8px 14px; border-radius: 9px; background: var(--tx-strong); color: var(--bg); font-size: 13px; box-shadow: var(--shadow);
   }
-  .fatal { position: fixed; inset: 0; padding: 15vh 24px; background: var(--bg); color: var(--tx); font-size: 15px; z-index: 70; text-align: center; }
+  .fatal { position: absolute; inset: 0; padding: 15vh 24px; background: var(--bg); color: var(--tx); font-size: 15px; z-index: 70; text-align: center; }
   dialog {
     border: 1px solid var(--ui); border-radius: 14px; background: var(--bg); color: var(--tx);
-    padding: 22px 26px; box-shadow: var(--shadow); max-width: 480px;
+    padding: 22px 26px; box-shadow: var(--shadow); width: min(480px, calc(100% - 24px)); max-height: calc(var(--viewport-height, 100dvh) - 24px); overflow: auto;
   }
   dialog::backdrop { background: color-mix(in srgb, var(--black) 35%, transparent); }
   dialog h2 { margin: 0 0 14px; font-size: 16px; font-weight: 600; letter-spacing: -0.01em; }
   dialog td { padding: 5px 18px 5px 0; font-size: 13px; color: var(--tx-2); }
   dialog form { text-align: right; margin-top: 14px; }
   dialog form button { padding: 6px 14px; border-radius: 8px; border: 1px solid var(--ui); background: var(--bg-2); cursor: pointer; font-size: 13px; }
+  .mobile-actions { display: none; }
+  .contents-scrim { position: absolute; inset: 0; z-index: 29; border: 0; background: #100f0f30; }
+  .toast { max-width: calc(100% - 32px); overflow-wrap: anywhere; }
+  .tools button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+
+  @media (max-width: 63.99rem), (pointer: coarse) {
+    .tools > button, .anchor > button { width: 44px; height: 44px; color: var(--tx-2); }
+    .tools.hush { opacity: 1; }
+    .tools:hover, .tools:focus-within { box-shadow: none; }
+    .pop button, .pop label { min-height: 44px; height: auto; padding-block: 8px; white-space: normal; }
+    .pop .seg button { min-height: 44px; }
+    .pop.image input, .pop.image .go { height: 44px; }
+    .pop.image kbd { display: none; }
+    .pop { top: 52px; }
+    dialog form button { min-height: 44px; }
+  }
+  @media (max-width: 63.99rem) {
+    .scroll { top: var(--chrome-height); scroll-padding-block: 16px 40px; }
+    .tools {
+      top: calc(6px + env(safe-area-inset-top));
+      right: max(8px, env(safe-area-inset-right));
+      padding: 0; background: var(--bg);
+    }
+    .anchor { position: static; }
+    .pop { top: 100%; right: 0; min-width: 0; width: min(340px, calc(100vw - 24px - env(safe-area-inset-left) - env(safe-area-inset-right))); max-height: calc(var(--viewport-height, 100dvh) - var(--chrome-height) - 12px); }
+    .pop.image { width: min(340px, calc(100vw - 24px - env(safe-area-inset-left) - env(safe-area-inset-right))); }
+    .count { font-size: 11px; right: max(12px, env(safe-area-inset-right)); background: var(--bg); padding: 3px 6px; border-radius: 4px; }
+    dialog { padding: 16px; }
+    dialog table { width: 100%; table-layout: fixed; }
+    dialog td { overflow-wrap: anywhere; padding: 6px 4px; }
+    dialog kbd { display: inline-block; margin-block: 2px; }
+  }
+  @media (max-width: 40rem) {
+    .tools > button.secondary, .secondary > button { display: none; }
+    .anchor.secondary { display: contents; }
+    .mobile-actions { display: block; }
+    .pop .row kbd { display: none; }
+    .pop .row kbd + .switch { margin-left: auto; }
+  }
   .muted { color: var(--tx-3); font-size: 12.5px; }
 </style>

@@ -206,3 +206,9 @@ svg.i { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-widt
 
 /* Holding the middle button to switch tabs (App.svelte). */
 :root.switching, :root.switching * { cursor: ns-resize !important; user-select: none; }
+
+:root { --chrome-height: calc(70px + env(safe-area-inset-top)); }
+@media (max-width: 63.99rem) {
+  :root { --chrome-height: calc(60px + env(safe-area-inset-top)); }
+}
+button { touch-action: manipulation; }

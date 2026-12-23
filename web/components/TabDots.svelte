@@ -3,6 +3,37 @@
   // The active tab's dot is in the accent, the others faint. Click one to
   // switch, middle-click to close; the + after them opens a new tab.
   // Alt 1…9, 0 or a two-finger horizontal swipe switch too (App.svelte).
+  import { onMount, tick } from 'svelte';
+
+  let nav: HTMLElement;
+  function revealActive() {
+    const button = nav?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (!button) return;
+    // Scroll only the tab strip, never the editor or the page.
+    if (button.offsetLeft < nav.scrollLeft) nav.scrollLeft = button.offsetLeft;
+    else if (button.offsetLeft + button.offsetWidth > nav.scrollLeft + nav.clientWidth)
+      nav.scrollLeft = button.offsetLeft + button.offsetWidth - nav.clientWidth;
+  }
+  $effect(() => {
+    void active;
+    void tick().then(revealActive);
+  });
+  onMount(() => {
+    let frame = 0;
+    const resized = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(revealActive);
+    };
+    const observer = new ResizeObserver(resized);
+    observer.observe(nav);
+    window.addEventListener('resize', resized);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('resize', resized);
+      cancelAnimationFrame(frame);
+    };
+  });
+
   let {
     ids,
     active,
@@ -27,7 +58,7 @@
   const key = (k: number) => (k === 9 ? 0 : k + 1);
 </script>
 
-<nav class="tabs" class:hush class:single={ids.length === 1} aria-label="Tabs">
+<nav bind:this={nav} class="tabs" class:hush class:single={ids.length === 1} aria-label="Tabs">
   {#each ids as id, k (id)}
     <button
       class="dot"
@@ -53,9 +84,9 @@
 
 <style>
   .tabs {
-    position: fixed;
-    top: 14px;
-    left: 16px;
+    position: absolute;
+    top: calc(14px + env(safe-area-inset-top));
+    left: max(16px, env(safe-area-inset-left));
     z-index: 40;
     display: flex;
     align-items: center;
@@ -140,6 +171,20 @@
   button:hover .tip { opacity: 1; translate: 0 0; transition-delay: 0.08s; }
   button:focus-visible .tip { opacity: 1; translate: 0 0; }
 
+  @media (max-width: 63.99rem), (pointer: coarse) {
+    .tabs { height: 44px; max-width: calc(100% - 330px); overflow-x: auto; scrollbar-width: none; padding: 0; }
+    .tabs::-webkit-scrollbar { display: none; }
+    .tabs.hush { opacity: 1; }
+    button { flex: 0 0 44px; width: 44px; height: 44px; }
+    .tip { display: none; }
+    .new svg { width: 16px; height: 16px; }
+  }
+  @media (max-width: 63.99rem) {
+    .tabs { top: calc(6px + env(safe-area-inset-top)); left: max(8px, env(safe-area-inset-left)); right: calc(306px + env(safe-area-inset-right)); max-width: none; }
+  }
+  @media (max-width: 40rem) {
+    .tabs { right: calc(112px + env(safe-area-inset-right)); }
+  }
   @media (prefers-reduced-motion: reduce) {
     .dot i, .new, .tip { transition: none; }
   }

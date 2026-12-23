@@ -9,10 +9,10 @@ The parser is *zmd*, written in Zig and compiled to WebAssembly. Each keystroke 
 - [x] Type anywhere, it's just Markdown
 - [ ] Click a box to tick it, or press `⌘ Enter` on the line
 - [ ] Press `⌘ B`, `⌘ I`, `⌘ E`, `⌘ K` for bold, italic, code, link
-- [ ] Download it as a `.md` file from the toolbar, top right
+- [ ] Download it as a `.md` file from the toolbar or the ⋯ menu
 
 > [!TIP]
-> This note saves to this browser as you type. The bin in the toolbar starts over, and `⌘ Z` brings it back.
+> This note saves to this browser as you type. Clear note in the toolbar or ⋯ menu starts over, and `⌘ Z` brings it back.
 
 ## Everything renders
 

@@ -98,7 +98,11 @@ In another terminal:
 ```sh
 node tests/e2e.mjs
 node tests/latency.mjs
+node tests/responsive.mjs # add webkit to use WebKit
 ```
+
+The responsive checks cover phone, tablet, desktop, landscape, and reduced-height
+viewports. They save screenshots in `test-results/responsive/`.
 
 Set `CHROME` to use an existing Chromium executable, or install WebKit with
 `npx playwright-core install webkit` and run `node tests/e2e.mjs webkit`.

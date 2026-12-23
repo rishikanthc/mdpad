@@ -124,7 +124,7 @@
 
 <style>
   .contents {
-    position: fixed;
+    position: absolute;
     z-index: 30;
     font-family: var(--head);
     transition: opacity 0.4s ease;
@@ -175,7 +175,7 @@
     flex-direction: column;
     gap: 0.5rem;
     padding: 0.75rem 0.6rem;
-    max-height: calc(100vh - 4rem);
+    max-height: calc(var(--viewport-height, 100dvh) - var(--chrome-height) - 2rem);
     overflow: hidden;
     cursor: pointer;
   }
@@ -200,7 +200,7 @@
     top: 50%;
     translate: -0.5rem -50%;
     width: 19rem;
-    max-height: calc(100vh - 4rem);
+    max-height: calc(var(--viewport-height, 100dvh) - var(--chrome-height) - 2rem);
     overflow-y: auto;
     padding: 1.1rem 1.2rem 1rem;
     background: var(--bg);
@@ -222,15 +222,20 @@
   /* ---- narrow: a drawer */
   .contents.narrow {
     left: 0;
-    top: 0;
+    top: var(--chrome-height);
     bottom: 0;
     width: min(300px, 85vw);
     overflow-y: auto;
-    padding: 64px 1.2rem 24px;
+    padding: 20px max(1.2rem, env(safe-area-inset-left)) max(24px, env(safe-area-inset-bottom));
     background: var(--bg);
     box-shadow: var(--shadow);
   }
 
+  .contents.narrow.hush { opacity: 1; }
+  .contents.narrow li button { min-height: 44px; overflow-wrap: anywhere; }
+  @media (pointer: coarse) {
+    li button { min-height: 44px; }
+  }
   @media (prefers-reduced-motion: reduce) {
     .contents :global(*) { transition: none !important; }
   }
