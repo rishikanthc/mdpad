@@ -7,7 +7,7 @@
         // Same release as rishikanthc/tap/zmd; compile source for wasm32.
         .zmd = .{
             .url = "https://github.com/rishikanthc/zmd/archive/refs/tags/v0.3.0.tar.gz",
-            .hash = "N-V-__8AAJ1TNAA1tlrYazDC1YACdUGiREZZV7M3eg1d_63I",
+            .hash = "zmd-0.3.0-kfebYZ1TNADTZbK-1NMy7QrvUI9FslHLNXRolIcjX1BY",
         },
     },
     .paths = .{ "build.zig", "build.zig.zon", "src", "web" },

@@ -10,14 +10,7 @@ pub fn build(b: *std.Build) void {
         .cpu_features_add = std.Target.wasm.featureSet(&.{ .simd128, .bulk_memory, .nontrapping_fptoint, .sign_ext }),
     });
 
-    // The release archive retains its top-level directory in Zig 0.17.
-    // Import only the parser; the native CLI/template build is not needed.
-    const zmd_source = b.dependency("zmd", .{});
-    const zmd = b.createModule(.{
-        .root_source_file = zmd_source.path("zmd-0.3.0/src/root.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
+    const zmd = b.dependency("zmd", .{ .target = target, .optimize = optimize }).module("zmd");
 
     const wasm = b.addExecutable(.{ .name = "zmd", .root_module = b.createModule(.{
         .root_source_file = b.path("src/wasm.zig"),
