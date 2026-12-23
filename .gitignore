@@ -1,0 +1,13 @@
+node_modules/
+dist/
+zig-out/
+.zig-cache/
+zig-pkg/
+.venv*/
+.DS_Store
+*.log
+.env
+.env.*
+!.env.example
+test-results/
+playwright-report/

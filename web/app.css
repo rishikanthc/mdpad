@@ -1,0 +1,208 @@
+/* Flexoki (https://stephango.com/flexoki), Geist. */
+
+:root {
+  /* Flexoki base */
+  --paper: #fffcf0;
+  --base-50: #f2f0e5;
+  --base-100: #e6e4d9;
+  --base-150: #dad8ce;
+  --base-200: #cecdc3;
+  --base-300: #b7b5ac;
+  --base-500: #878580;
+  --base-600: #6f6e69;
+  --base-700: #575653;
+  --base-800: #403e3c;
+  --base-850: #343331;
+  --base-900: #282726;
+  --base-950: #1c1b1a;
+  --black: #100f0f;
+
+  /* light theme */
+  --bg: var(--paper);
+  --bg-2: var(--base-50);
+  --ui: var(--base-100);
+  --ui-2: var(--base-150);
+  --ui-3: var(--base-200);
+  --tx-3: var(--base-300);
+  --tx-2: var(--base-600);
+  /* Text: Flexoki's black on paper (18.6:1) glares in bright light, and a
+     neutral grey reads cold. Body text is a brown-grey, base-800 with 30%
+     of Flexoki orange-950 (11.6:1); headings and bold a darker one, base-900
+     with 20% (14.5:1). Readable in sunlight, soft under a lamp. */
+  --tx: #40352e;
+  --tx-strong: #2d241f;
+  --red: #af3029;
+  --orange: #bc5215;
+  --yellow: #ad8301;
+  --green: #66800b;
+  --cyan: #24837b;
+  --blue: #205ea6;
+  --purple: #5e409d;
+  --magenta: #a02f6f;
+  --sel: var(--ui-2);
+  --shadow: 0 1px 2px #100f0f0d, 0 8px 24px #100f0f14;
+
+  --accent: var(--orange);
+  --link: var(--blue);
+  --mk: var(--tx-3);
+
+  /* Typography (Settings → Type, Spacing) comes from the blocks below. */
+  --sans: ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --mono: 'Geist Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  --serif: 'Iowan Old Style', Charter, Georgia, serif;
+  color-scheme: light;
+}
+
+:root[data-theme='dark'] {
+  --bg: var(--black);
+  --bg-2: var(--base-950);
+  --ui: var(--base-900);
+  --ui-2: var(--base-850);
+  --ui-3: var(--base-800);
+  --tx-3: var(--base-700);
+  --tx-2: var(--base-500);
+  /* A warm parchment grey: base-400 with 15% Flexoki orange-50 (8.2:1 on
+     black); headings and bold base-300 with 12% (10.1:1). */
+  --tx: #adaaa1;
+  --tx-strong: #c0bcb2;
+  --red: #d14d41;
+  --orange: #da702c;
+  --yellow: #d0a215;
+  --green: #879a39;
+  --cyan: #3aa99f;
+  --blue: #4385be;
+  --purple: #8b7ec8;
+  --magenta: #ce5d97;
+  --sel: var(--ui-2);
+  --shadow: 0 1px 2px #0006, 0 10px 30px #0008;
+  color-scheme: dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    --bg: var(--black);
+    --bg-2: var(--base-950);
+    --ui: var(--base-900);
+    --ui-2: var(--base-850);
+    --ui-3: var(--base-800);
+    --tx-3: var(--base-700);
+    --tx-2: var(--base-500);
+    --tx: #adaaa1;
+    --tx-strong: #c0bcb2;
+    --red: #d14d41;
+    --orange: #da702c;
+    --yellow: #d0a215;
+    --green: #879a39;
+    --cyan: #3aa99f;
+    --blue: #4385be;
+    --purple: #8b7ec8;
+    --magenta: #ce5d97;
+    --sel: var(--ui-2);
+    --shadow: 0 1px 2px #0006, 0 10px 30px #0008;
+    color-scheme: dark;
+  }
+}
+
+/* Typography, after papra's two HTML styles (papra/src/fonts.zig, rc.css):
+
+     serif   academic-digital: a paper set for a screen. Andada Pro for the
+             text; Onest for headings, labels and tables. The size follows the
+             window (17px up to ~1100px wide, then up to 18.4px at ~1700px),
+             so on a big screen the type grows, not the margins. Column about
+             75 characters.
+     sans    the default digital style (papra's rc): Inclusive Sans for
+             everything, a little more leading, a wider column.
+
+   Each mode has three spacing levels (data-density). They change the leading,
+   the gap a blank line leaves between blocks (--gap, in multiples of the text
+   size), the room above headings (--head-space) and between list items
+   (--li-space):
+
+     compact   papra's academic (print) density: tight leading, small gaps,
+               old-style figures in serif.
+     balanced  the papra style as written.
+     loose     open leading and wide gaps, for drafting and reading slowly.
+
+   Text weights: a little lighter on a dark page, a little heavier on 1×
+   screens (see editor.css). Andada Pro starts at 400, so it can't lighten. */
+:root, :root[data-mode='serif'] {
+  --text: 'Andada Pro', 'Iowan Old Style', Georgia, serif;
+  --head: 'Onest', ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --text-size: clamp(17px, calc(14.45px + 0.2316vw), 18.41px);
+  --text-wght: 400;
+  --text-wght-dark: 400;
+  --text-wght-lo: 415;
+  --text-wght-dark-lo: 405;
+  --text-track: 0em;
+  --w-head: 600;
+  --w-strong: 650;
+  --head-track: -0.02em;
+  --title-track: -0.025em;
+  --h1: 2.1em;
+  --h2: 1.46em;
+  --h3: 1.13em;
+  --h4: 0.96em;
+  --measure: 35.3em;
+  --prose-nums: lining-nums proportional-nums;
+}
+:root[data-mode='sans'] {
+  --text: 'Inclusive Sans', ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --head: var(--text);
+  --text-size: 17px;
+  --text-wght: 400;
+  --text-wght-dark: 380;
+  --text-wght-lo: 415;
+  --text-wght-dark-lo: 395;
+  --text-track: 0em;
+  --w-head: 600;
+  --w-strong: 600;
+  --head-track: -0.015em;
+  --title-track: -0.032em;
+  --h1: 2.2em;
+  --h2: 1.5em;
+  --h3: 1.15em;
+  --h4: 0.72em;
+  --measure: 38em;
+  --prose-nums: normal;
+}
+
+/* Spacing. Balanced is the default. */
+:root, :root[data-density='balanced'] { --text-lh: 1.62; --gap: 0.95; --head-space: 1; --li-space: 0.3em; }
+:root[data-mode='sans'], :root[data-mode='sans'][data-density='balanced'] { --text-lh: 1.7; --gap: 1.05; --head-space: 1; --li-space: 0.35em; }
+:root[data-density='compact'] { --text-lh: 1.5; --gap: 0.7; --head-space: 0.6; --li-space: 0.12em; --prose-nums: oldstyle-nums proportional-nums; }
+:root[data-mode='sans'][data-density='compact'] { --text-lh: 1.52; --gap: 0.75; --head-space: 0.6; --li-space: 0.12em; --prose-nums: normal; }
+:root[data-density='loose'] { --text-lh: 1.82; --gap: 1.4; --head-space: 1.35; --li-space: 0.55em; }
+:root[data-mode='sans'][data-density='loose'] { --text-lh: 1.9; --gap: 1.5; --head-space: 1.35; --li-space: 0.6em; }
+/* On a phone: academic-digital's narrow-screen size, and less space. */
+@media (max-width: 40rem) {
+  :root, :root[data-mode='serif'] { --text-size: 17px; }
+  :root[data-mode='serif'][data-density='balanced'] { --text-lh: 1.58; }
+}
+
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+/* A two-finger sideways swipe switches tabs: don't let it go back a page. */
+html, body { overscroll-behavior-x: none; }
+body {
+  background: var(--bg);
+  color: var(--tx);
+  font: 14px/1.4 var(--sans);
+  overflow: hidden;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+#app { height: 100%; }
+button { font: inherit; color: inherit; }
+kbd {
+  font: 500 11px/1 var(--mono);
+  padding: 3px 5px;
+  border: 1px solid var(--ui-2);
+  border-radius: 5px;
+  background: var(--bg-2);
+  color: var(--tx-2);
+}
+svg.i { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+
+/* Holding the middle button to switch tabs (App.svelte). */
+:root.switching, :root.switching * { cursor: ns-resize !important; user-select: none; }

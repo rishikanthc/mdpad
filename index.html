@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
+  <title>mdpad</title>
+  <meta name="description" content="A fast Markdown scratchpad with live preview, powered by zmd compiled to WebAssembly.">
+  <meta name="color-scheme" content="light dark">
+  <link rel="icon" href="./icon.svg" type="image/svg+xml">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <script>
+    // Theme, type mode and spacing before first paint.
+    var d = document.documentElement.dataset;
+    d.mode = 'serif';
+    d.density = 'balanced';
+    try {
+      var s = JSON.parse(localStorage.getItem('mdpad:settings3') || '{}');
+      if (s.theme) d.theme = s.theme;
+      // Keep in step with modeOf() in web/lib/assets.ts.
+      var m = s.mode || s.font;
+      d.mode = m === 'sans' || /^(onest|inclusive|linen|meadow)$/.test(m) ? 'sans' : 'serif';
+      if (/^(compact|balanced|loose)$/.test(s.density)) d.density = s.density;
+    } catch (e) {}
+  </script>
+</head>
+<body>
+  <div id="app"></div>
+  <script type="module" src="/web/main.ts"></script>
+</body>
+</html>

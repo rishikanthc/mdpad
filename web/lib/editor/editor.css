@@ -1,0 +1,514 @@
+/* The live editor. Markup is hidden (display:none) except inside the element
+   or on the line holding the caret (.on); list markers and task boxes stay
+   in the text but are drawn over. Nothing here may add or remove text.
+   Colours and fonts come from app.css (Flexoki, Geist). */
+
+.ed {
+  --size: var(--text-size, 17px);
+  position: relative;
+  min-height: 100%;
+  outline: none;
+  /* The column: --measure wide (about 70 characters), centred. The side
+     gutters are the chunks' (below), so figures and tables can break out of
+     the column into them without being clipped. */
+  --gutter: max(32px, calc((100% - var(--measure, 33.5em)) / 2));
+  /* How wide a breakout may get: the column on a narrow window; on a wide
+     one, the window less room for the contents rail (papra's --bleed). */
+  --bleed: 100%;
+  padding: max(52px, 8vh) 0 45vh;
+  font-family: var(--text);
+  font-size: var(--text-size, 17px);
+  line-height: var(--text-lh, 1.62);
+  font-weight: var(--text-wght, 400);
+  letter-spacing: var(--text-track, 0);
+  font-kerning: normal;
+  font-feature-settings: 'kern', 'liga', 'calt';
+  font-variant-numeric: var(--prose-nums, normal);
+  font-optical-sizing: auto;
+  /* Faces ship real italics and a weight axis: never fake them (but see
+     Onest, below). */
+  font-synthesis: none;
+  color: var(--tx);
+  caret-color: var(--accent);
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  tab-size: 4;
+  text-rendering: optimizeLegibility;
+}
+.ed ::selection { background: var(--sel); }
+/* While the mouse is down the caret hides: it shows once its markup is
+   revealed, where it ends up (editor.ts, onPointerUp). */
+.ed.press { caret-color: transparent; }
+/* Light text on a dark page looks heavier: body text a little lighter there. */
+:root[data-theme='dark'] .ed { font-weight: var(--text-wght-dark, 380); }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) .ed { font-weight: var(--text-wght-dark, 380); }
+}
+/* On 1× screens a little heavier, so the soft text colour doesn't go faint. */
+@media (max-resolution: 1.49dppx), (-webkit-max-device-pixel-ratio: 1.49) {
+  .ed { font-weight: var(--text-wght-lo, 415); }
+  :root[data-theme='dark'] .ed { font-weight: var(--text-wght-dark-lo, 395); }
+}
+@media (max-resolution: 1.49dppx) and (prefers-color-scheme: dark), (-webkit-max-device-pixel-ratio: 1.49) and (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) .ed { font-weight: var(--text-wght-dark-lo, 395); }
+}
+
+.ed.empty::before {
+  content: attr(data-placeholder);
+  position: absolute;
+  left: var(--gutter);
+  color: var(--tx-3);
+  pointer-events: none;
+}
+
+/* position: relative makes each line a selection root in WebKit, so a
+   selection's highlight stops at the line instead of filling the gaps out
+   to the window's edges (across the gutters and between blocks). */
+.ln { min-height: 1lh; position: relative; }
+/* Blank lines are full lines, as tall as a line of text: the caret landing
+   on one, or typing into one, never shifts the text below. */
+/* List items: a little air between them (--li-space), none inside one. */
+.ln.li:not(:first-child):has(> .bu, > .ol, > .tk, > .lm > .bu, > .lm > .ol) { padding-top: var(--li-space, 0); }
+
+/* ---- hidden markup ---- */
+.mk, .lm {
+  display: none;
+  color: var(--mk);
+  font-weight: 400;
+  font-style: normal;
+  text-decoration: none;
+  letter-spacing: 0;
+}
+.el.on > .mk, .ln.on .lm,
+.ed.raw .mk, .ed.raw .lm { display: inline; }
+
+/* ---- inline ---- */
+.strong { font-weight: var(--w-strong, 620); color: var(--tx-strong); }
+.em { font-style: italic; }
+.del { text-decoration: line-through; text-decoration-color: var(--tx-3); text-decoration-thickness: 1.5px; color: var(--tx-2); }
+.code {
+  font-family: var(--mono);
+  font-size: 0.84em;
+  letter-spacing: 0;
+  background: var(--bg-2);
+  border: 1px solid var(--ui);
+  border-radius: 5px;
+  padding: 0.08em 0.32em;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+.link, .wiki { color: var(--link); }
+.el.link:not(.on), .el.wiki:not(.on) {
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--link) 30%, transparent);
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 3px;
+}
+.el.wiki:not(.on) { text-decoration-style: dotted; }
+.url { color: var(--tx-3); font-size: 0.9em; }
+.ed .fn { color: var(--link); }
+.ed .fn:not(.on) { vertical-align: super; font-size: 0.7em; line-height: 0; }
+.math { font-family: var(--serif); font-style: italic; color: var(--magenta); letter-spacing: 0; }
+.html, .ent { color: var(--yellow); }
+.html { font-family: var(--mono); font-size: 0.84em; }
+.attr, .info { color: var(--tx-3); font-family: var(--mono); font-size: 0.8em; letter-spacing: 0; }
+.callout { font-weight: 600; }
+.fnl { color: var(--link); }
+
+/* Footnote definitions read as a bibliography: slightly smaller entries with
+   a [label] in a hanging column; a run of them opens with a rule and a
+   "References" heading. On the caret's line the source shows. */
+.ln.fd {
+  --fd-col: 2.4em;
+  font-size: 0.9em;
+  line-height: 1.55;
+  padding-left: var(--fd-col);
+  text-indent: calc(-1 * var(--fd-col));
+}
+.ln.fd .fnl {
+  display: inline-block;
+  min-width: var(--fd-col);
+  padding-right: 0.5em;
+  text-indent: 0;
+  color: var(--link);
+  font-variant-numeric: tabular-nums;
+}
+.ln.fd:not(.on) .fnl::before { content: '['; }
+.ln.fd:not(.on) .fnl::after { content: ']'; }
+.ln.fd.on .fnl, .ed.raw .ln.fd .fnl { min-width: 0; padding-right: 0; }
+.ed.raw .ln.fd .fnl::before, .ed.raw .ln.fd .fnl::after { content: none; }
+.seg:not(:has(> .ln.fd:first-child)) + .seg > .ln.fd:first-child {
+  position: relative;
+  margin-top: 1.2em;
+  padding-top: 2.6em;
+  background: linear-gradient(var(--ui-3), var(--ui-3)) top left / 100% 1px no-repeat;
+}
+.seg:not(:has(> .ln.fd:first-child)) + .seg > .ln.fd:first-child::before {
+  content: 'References';
+  position: absolute;
+  top: 0.75em;
+  left: 0;
+  text-indent: 0;
+  font-family: var(--head);
+  font-size: 0.82em;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--tx-2);
+  pointer-events: none;
+}
+
+/* An image shows itself after its source; the source shows on the caret. */
+.el.img:not(.on) { display: none; }
+.ed.raw .el.img { display: inline; }
+.iw { display: block; margin: 6px 0 10px; user-select: none; }
+.iw img { display: block; max-width: 100%; max-height: 520px; border-radius: 8px; }
+.ed.raw .iw { display: none; }
+/* Kept in the browser but gone (or a link that doesn't load): a frame
+   with its alt text. */
+.iw img.missing {
+  min-width: 12em;
+  min-height: 5em;
+  padding: 1em;
+  border: 1px dashed var(--ui-3);
+  color: var(--tx-3);
+  font: 0.8em/1.4 var(--head);
+}
+
+/* ---- figures (after papra) ----
+   A paragraph that is one image is a figure: centred in the column, at its
+   own size up to the column's width; `{.wide}` breaks it out, centred under
+   the column, up to --bleed. Its source shows above it on the caret. */
+@media (min-width: 64rem) {
+  .ed { --bleed: min(72rem, calc(100vw - 10rem)); }
+}
+.ln.fg { text-align: center; }
+.ln.fg .iw { margin: 0.5em 0 0.35em; }
+.ln.fg .iw img { margin-inline: auto; max-height: 80vh; border-radius: 4px; }
+.ln.fg.wide .iw {
+  position: relative;
+  left: 50%;
+  translate: -50% 0;
+  width: max(100%, var(--bleed));
+}
+.ln.fg.wide .iw img { max-height: none; }
+.ln.fg:not(.on) .attr, .ln.cap:not(.on) .attr, .ln.fig:not(.on) .attr { display: none; }
+/* A `{#id .wide}` line of its own folds away off the caret, with the blank
+   line after it: it speaks for the next block, which keeps its usual room. */
+.ln.al:not(.on) { font-size: 0; line-height: 0; min-height: 0; }
+.seg:has(> .ln.al:first-child) > .ln.bl:not(.on) { line-height: 0; min-height: 0; font-size: 0; }
+.ed.raw .ln.al, .ed.raw .seg:has(> .ln.al:first-child) > .ln.bl { font-size: inherit; line-height: inherit; min-height: 1lh; }
+
+/* Captions: small, in the heading face, in the text column, numbered
+   ("Figure 2.", "Table 1.") off the caret, where `: ` shows instead. */
+.ln.cap {
+  font-family: var(--head);
+  font-size: 0.85em;
+  line-height: 1.5;
+  color: var(--tx-2);
+  text-wrap: pretty;
+  font-synthesis: style;
+}
+.ln.fc[data-n]:not(.on)::before,
+.ln.tc[data-n]:not(.on)::before {
+  content: 'Figure ' attr(data-n) '.\00a0';
+  font-weight: 600;
+  color: var(--tx-strong);
+}
+.ln.tc[data-n]:not(.on)::before { content: 'Table ' attr(data-n) '.\00a0'; }
+.ed.raw .ln.cap::before { content: none !important; }
+/* Cross-references: `[@fig-x]` reads "Figure 2" (the label from the
+   editor) off the caret, in the link colour; the source shows on it. One
+   that names no numbered figure or table stays as written. */
+.el.xref { color: var(--link); }
+.el.xref[data-label]:not(.on) > :is(.mk, .xt) { display: none; }
+.el.xref:not([data-label]) > .mk { display: inline; }
+.el.xref[data-label]:not(.on)::after { content: attr(data-label); }
+.ed.raw .el.xref > :is(.mk, .xt) { display: inline !important; }
+.ed.raw .el.xref::after { content: none !important; }
+/* A labelled display equation: its number at the right, as "(2)". */
+.bw.eq { position: relative; }
+.bw.eq[data-n]::after {
+  content: '(' attr(data-n) ')';
+  position: absolute;
+  right: 0;
+  top: 50%;
+  translate: 0 -50%;
+  font-family: var(--text);
+  font-variant-numeric: lining-nums;
+  color: var(--tx-2);
+}
+.ed.raw .ln.cap { font: inherit; color: inherit; }
+
+/* Dragging an image over the note: where it will go. */
+.drop-mark {
+  position: fixed;
+  z-index: 50;
+  height: 0;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.12s ease, top 0.08s ease;
+}
+.drop-mark::before {
+  content: '';
+  position: absolute;
+  inset: -1.5px 0;
+  border-radius: 2px;
+  background: var(--accent);
+}
+.drop-mark::after {
+  content: '';
+  position: absolute;
+  left: -4px;
+  top: -4.5px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+.drop-mark.on { opacity: 1; }
+
+/* ---- headings ----
+   In the heading face (Onest in serif mode, the text face in sans), modest
+   steps on tight leading. The room above scales with the spacing level. */
+.h1, .h2, .h3, .h4, .h5, .h6 {
+  font-family: var(--head);
+  font-weight: var(--w-head, 600);
+  line-height: 1.22;
+  letter-spacing: var(--head-track);
+  color: var(--tx-strong);
+  text-wrap: balance;
+  /* Onest has no italic: let the browser slant the upright. */
+  font-synthesis: style;
+}
+.h1 { font-size: var(--h1); letter-spacing: var(--title-track); line-height: 1.1; padding-top: calc(0.3em * var(--head-space, 1)); padding-bottom: 0.1em; }
+.h2 { font-size: var(--h2); padding-top: calc(0.75em * var(--head-space, 1)); }
+.h3 { font-size: var(--h3); padding-top: calc(0.65em * var(--head-space, 1)); }
+.h4 { font-size: var(--h4); padding-top: calc(0.6em * var(--head-space, 1)); color: var(--tx-2); }
+/* In sans mode an h4 is papra's label: small capitals, spaced. */
+:root[data-mode='sans'] .h4 { font-weight: 500; letter-spacing: 0.09em; text-transform: uppercase; padding-top: calc(1.4em * var(--head-space, 1)); }
+.h5, .h6 { font-size: 0.94em; color: var(--tx-2); padding-top: calc(0.5em * var(--head-space, 1)); }
+.ln.h1 .lm, .ln.h2 .lm, .ln.h3 .lm, .ln.h4 .lm { color: var(--tx-3); font-weight: 400; }
+
+/* ---- lists ---- */
+.bu, .tk { position: relative; color: transparent; }
+.bu::before {
+  content: '';
+  position: absolute;
+  left: 0.15em;
+  top: 50%;
+  width: 0.3em;
+  height: 0.3em;
+  margin-top: -0.14em;
+  border-radius: 50%;
+  background: var(--tx-3);
+}
+.ol { color: var(--tx-2); font-variant-numeric: tabular-nums; }
+.tk { cursor: pointer; display: inline-block; min-width: 1.3em; text-indent: 0; }
+.tk::before {
+  content: '';
+  position: absolute;
+  left: 0.04em;
+  top: 50%;
+  width: 0.92em;
+  height: 0.92em;
+  margin-top: -0.48em;
+  border: 1.5px solid var(--tx-3);
+  border-radius: 5px;
+  box-sizing: border-box;
+  background: var(--bg);
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+.tk:hover::before { border-color: var(--tx-2); }
+.tk.x::before { background: var(--accent); border-color: var(--accent); }
+.tk.x::after {
+  content: '';
+  position: absolute;
+  left: 0.35em;
+  top: 50%;
+  width: 0.22em;
+  height: 0.46em;
+  margin-top: -0.33em;
+  border: solid var(--bg);
+  border-width: 0 1.8px 1.8px 0;
+  transform: rotate(45deg);
+}
+.bu:has(+ .tk)::before { content: none; }
+.ln.done { color: var(--tx-3); }
+.ln.done .strong { color: inherit; }
+/* On the caret's line a task shows its source (`- [ ]`), like other markup,
+   so the caret isn't walking through invisible text. */
+.ed.raw .bu, .ed.raw .tk,
+.ln.on .bu:has(+ .tk), .ln.on .tk { color: var(--mk); }
+.ed.raw .bu::before, .ed.raw .tk::before, .ed.raw .tk::after,
+.ln.on .tk::before, .ln.on .tk::after { content: none; }
+.ln.on .tk { min-width: 0; }
+
+/* ---- quotes and callouts ---- */
+.q { border-left: 2px solid var(--ui-3); padding-left: 18px; color: var(--tx-2); }
+.q2 { box-shadow: inset 2px 0 0 var(--bg), inset 4px 0 0 var(--ui-3); padding-left: 22px; }
+.q3 { box-shadow: inset 2px 0 0 var(--bg), inset 4px 0 0 var(--ui-3), inset 6px 0 0 var(--bg), inset 8px 0 0 var(--ui-3); padding-left: 26px; }
+.co { color: var(--tx); background: color-mix(in srgb, var(--cc, var(--blue)) 6%, transparent); border-left-color: var(--cc, var(--blue)); }
+.c1 { --cc: var(--blue); }
+.c2 { --cc: var(--green); }
+.c3 { --cc: var(--purple); }
+.c4 { --cc: var(--orange); }
+.c5 { --cc: var(--red); }
+.ln:not(.on) > .cm { font-size: 0; }
+.ln:not(.on) > .cm::before { font-size: var(--size); font-family: var(--head); font-weight: 600; color: var(--cc); }
+.c1 > .cm::before { content: 'Note'; }
+.c2 > .cm::before { content: 'Tip'; }
+.c3 > .cm::before { content: 'Important'; }
+.c4 > .cm::before { content: 'Warning'; }
+.c5 > .cm::before { content: 'Caution'; }
+.ln.on > .cm::before, .ed.raw .cm::before { content: none; }
+.ed.raw .cm { font-size: inherit; }
+.cm { color: var(--mk); }
+
+/* ---- code, math, frontmatter, raw HTML ---- */
+.cb, .mb, .fm, .hb, .ld, .tb {
+  font-family: var(--mono);
+  font-size: 0.82em;
+  line-height: 1.7;
+  letter-spacing: 0;
+}
+.cb { background: var(--bg-2); padding: 0 20px; }
+.cb:first-child, .bw + .cb { border-top-left-radius: 10px; border-top-right-radius: 10px; padding-top: 8px; }
+.cb:last-child, .cb:has(+ .ln:not(.cb)) { border-bottom-left-radius: 10px; border-bottom-right-radius: 10px; padding-bottom: 8px; }
+.cb.fence { color: var(--mk); }
+/* Away from the caret a fence shows only its language. */
+.seg:not(.on) > .cb.fence { color: transparent; font-size: 0.7em; }
+.seg:not(.on) > .cb.fence .info { color: var(--tx-3); font-size: 1.1em; }
+.ed.raw .cb.fence { color: var(--mk); font-size: 0.82em; }
+.mb { color: var(--magenta); }
+.fm { color: var(--tx-2); background: var(--bg-2); padding: 0 16px; }
+.fm:first-child { border-top-left-radius: 8px; border-top-right-radius: 8px; }
+.fm:has(+ .ln:not(.fm)) { border-bottom-left-radius: 8px; border-bottom-right-radius: 8px; }
+.hb { color: var(--yellow); }
+/* Syntax highlighting (zmd's highlighter, by kind of token), in Flexoki. */
+.hl-c { color: var(--tx-3); font-style: italic; }
+.hl-s { color: var(--cyan); }
+.hl-n, .hl-o { color: var(--purple); }
+.hl-k { color: var(--green); }
+.hl-t { color: var(--yellow); }
+.hl-f { color: var(--orange); }
+.hl-m { color: var(--magenta); }
+.hl-v, .hl-g { color: var(--blue); }
+.hl-a { color: var(--yellow); }
+.hl-i { color: var(--green); }
+.hl-d { color: var(--red); }
+.ed.raw [class^='hl-'] { color: inherit; font-style: inherit; }
+.ld { color: var(--tx-2); }
+
+/* ---- tables: aligned source on the caret, rendered otherwise ---- */
+.tb { white-space: pre; overflow-x: auto; color: var(--tx); }
+.tb.th { font-weight: 600; }
+.tb.tdl { color: var(--mk); }
+.tp { display: inline-block; height: 1px; }
+.tdl .tp { background: var(--mk); vertical-align: middle; }
+/* In source, every mark shows: the columns line up on the text as written. */
+.sw.on .mk, .sw.on .lm { display: inline; }
+.sw.on .el.img { display: inline; }
+.sw.on .iw { display: none; }
+
+.bw { display: none; user-select: none; cursor: text; white-space: normal; }
+.sw:not(.on) > .bw { display: block; }
+.sw:not(.on) > .ln.tb, .sw:not(.on) > .ln.mb { display: none; }
+/* A Mermaid diagram: drawn off the caret, once drawn (until then, or if its
+   code doesn't parse, the code shows). */
+.bw.dg { text-align: center; padding: 0.4em 0; }
+.bw.dg:not(:has(> .dgv)) { display: none !important; }
+.ed:not(.raw) .sw:not(.on):has(> .bw.dg > .dgv) > .ln.cb { display: none; }
+.dgv svg { max-width: 100%; height: auto; }
+.ed.raw .sw > .bw { display: none; }
+.ed.raw .sw > .ln.tb, .ed.raw .sw > .ln.mb, .ed.raw .sw > .ln.cb { display: block; }
+.bw table {
+  border-collapse: separate;
+  border-spacing: 0;
+  margin: 6px 0;
+  font-family: var(--head);
+  font-size: 0.9em;
+  line-height: 1.45;
+  display: block;
+  overflow-x: auto;
+  max-width: 100%;
+  white-space: normal;
+  font-variant-numeric: tabular-nums;
+}
+/* A rendered table (after papra): centred on the column at the width it
+   needs; one wider than the column grows into both margins, up to --bleed,
+   and only past that do its cells wrap. `{.wide}` (on its caption or a line
+   before it) takes the whole breakout. */
+.sw:not(.on) > .bw.t {
+  position: relative;
+  left: 50%;
+  translate: -50% 0;
+  width: max-content;
+  max-width: max(100%, var(--bleed));
+}
+.sw:not(.on) > .bw.t.wide { width: max(100%, var(--bleed)); }
+.bw.t { white-space: normal; }
+.bw.t table { display: table; width: 100%; max-width: none; margin: 6px 0; }
+.bw.t td { overflow-wrap: anywhere; }
+.bw th, .bw td { padding: 7px 18px 7px 0; text-align: left; border-bottom: 1px solid var(--ui); vertical-align: top; }
+.bw th { font-weight: 600; color: var(--tx-strong); border-bottom: 1.5px solid var(--ui-3); }
+.bw tr:last-child td { border-bottom: 0; }
+.bw th[align='center'], .bw td[align='center'] { text-align: center; }
+.bw th[align='right'], .bw td[align='right'] { text-align: right; }
+.bw p { margin: 4px 0; text-align: center; }
+.bw x-equation { font-family: var(--serif); font-style: italic; color: var(--magenta); }
+.bw x-equation.tex { font-style: normal; color: var(--tx); font-family: inherit; }
+.bw .katex-display { margin: 0.4em 0; }
+
+/* Inline math: rendered after its source once KaTeX is in; the source shows
+   on the caret. */
+.mw { display: none; user-select: none; cursor: text; }
+.ed.kx .mw { display: inline; }
+.ed.kx .el.math:not(.on) { display: none; }
+.ed.kx .el.math.on + .mw { display: none; }
+.ed.raw .mw, .sw.on .mw { display: none !important; }
+.ed.raw .el.math, .sw.on .el.math { display: inline !important; }
+.mw .katex { font-size: 1.08em; color: var(--tx); }
+.bw code { font-family: var(--mono); font-size: 0.88em; background: var(--bg-2); border: 1px solid var(--ui); padding: 0.05em 0.3em; border-radius: 5px; }
+.bw a { color: var(--link); text-decoration: none; }
+.bw strong { font-weight: var(--w-strong, 620); }
+
+/* ---- rules ---- */
+.ln.hr:not(.on) { background: linear-gradient(var(--tx-3), var(--tx-3)) center / 100% 1px no-repeat; }
+.ed.raw .ln.hr { background: none; }
+
+/* ---- long notes: off-screen chunks skip layout and paint ---- */
+.chunk { content-visibility: auto; contain-intrinsic-size: auto 1200px; padding-inline: var(--gutter); }
+/* Chunks and blocks are selection roots too (see .ln): WebKit fills the gaps
+   between selected blocks out to the nearest root's content edge, so with
+   the chunk as a root the fill stops at its padding, the gutter. Off-screen
+   chunks already are roots (content-visibility contains them); the caret's
+   chunk, made visible, is not without this. */
+.chunk, .seg { position: relative; }
+.chunk.on { content-visibility: visible; }
+
+/* Table source: inline styles keep their colour but not their widths, or
+   the columns wouldn't line up. */
+.tb .code, .tb .math, .tb .url, .tb .html, .tb .attr, .tb .fn {
+  font: inherit;
+  padding: 0;
+  border: 0;
+  background: none;
+  vertical-align: baseline;
+  letter-spacing: 0;
+}
+.tb .em { font-style: italic; }
+
+/* ---- focus mode: everything but the caret's block recedes ---- */
+/* will-change keeps each block on its own layer for as long as focus mode is
+   on: otherwise Safari promotes a block to a layer when its fade starts and
+   drops it when it ends, and large text (an h1) visibly blurs, then snaps
+   back. */
+.ed.focus .seg { transition: opacity 0.25s ease; will-change: opacity; }
+.ed.focus.focused .seg:not(.on) { opacity: 0.28; }
+
+/* ---- typewriter scrolling: room for the first line to reach 40% ---- */
+.ed.tw { padding-top: 40vh; padding-bottom: 60vh; }
+
+/* ---- interactive things point ---- */
+.el.link:not(.on), .el.wiki:not(.on), .ed .fn:not(.on), .el.xref[data-label]:not(.on), .el.img, .iw, .tk { cursor: pointer; }

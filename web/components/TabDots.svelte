@@ -1,0 +1,146 @@
+<script lang="ts">
+  // The tabs: a row of dots in the window's top-left corner, one per note.
+  // The active tab's dot is in the accent, the others faint. Click one to
+  // switch, middle-click to close; the + after them opens a new tab.
+  // Alt 1…9, 0 or a two-finger horizontal swipe switch too (App.svelte).
+  let {
+    ids,
+    active,
+    names,
+    max,
+    hush = false,
+    onpick,
+    onnew,
+    onclose,
+  }: {
+    ids: string[];
+    active: string;
+    names: Record<string, string>;
+    max: number;
+    hush?: boolean;
+    onpick: (id: string) => void;
+    onnew: () => void;
+    onclose: (id: string) => void;
+  } = $props();
+
+  /** The shortcut for tab k: Alt 1 … Alt 9, then Alt 0. */
+  const key = (k: number) => (k === 9 ? 0 : k + 1);
+</script>
+
+<nav class="tabs" class:hush class:single={ids.length === 1} aria-label="Tabs">
+  {#each ids as id, k (id)}
+    <button
+      class="dot"
+      class:on={id === active}
+      aria-label="Tab {k + 1}: {names[id] || 'Untitled'}"
+      aria-current={id === active ? 'page' : undefined}
+      onclick={() => onpick(id)}
+      onauxclick={(e) => {
+        if (e.button === 1) {
+          e.preventDefault();
+          onclose(id);
+        }
+      }}
+    ><i></i><span class="tip" aria-hidden="true"><span class="name">{names[id] || 'Untitled'}</span><kbd>Alt {key(k)}</kbd></span></button>
+  {/each}
+  {#if ids.length < max}
+    <button class="new" aria-label="New tab" onclick={onnew}>
+      <svg viewBox="0 0 10 10" aria-hidden="true"><path d="M5 2v6M2 5h6" /></svg>
+      <span class="tip" aria-hidden="true"><span class="name">New tab</span><kbd>Alt N</kbd></span>
+    </button>
+  {/if}
+</nav>
+
+<style>
+  .tabs {
+    position: fixed;
+    top: 14px;
+    left: 16px;
+    z-index: 40;
+    display: flex;
+    align-items: center;
+    height: 36px;
+    padding: 0 5px;
+    transition: opacity 0.3s ease;
+  }
+  .tabs.hush { opacity: 0; transition: opacity 0.6s ease; }
+  .tabs.hush:hover, .tabs.hush:focus-within { opacity: 1; }
+
+  button {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 18px;
+    height: 30px;
+    padding: 0;
+    border: 0;
+    border-radius: 6px;
+    background: none;
+    cursor: pointer;
+  }
+  button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+  .dot i {
+    display: block;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--tx-3);
+    transition: background-color 0.2s ease, transform 0.2s ease;
+  }
+  .dot:hover i { background: var(--tx-2); }
+  .dot.on i { background: var(--accent); transform: scale(1.15); }
+
+  .new { color: var(--tx-3); transition: color 0.15s ease; }
+  .new:hover { color: var(--tx); }
+  .new svg { width: 10px; height: 10px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; }
+
+  /* The tooltip: the tab's title and its shortcut, a moment after hovering
+     (or at once on keyboard focus), under the dot. */
+  .tip {
+    position: absolute;
+    top: calc(100% + 4px);
+    left: -4px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    max-width: 260px;
+    padding: 5px 6px 5px 10px;
+    border-radius: 7px;
+    background: var(--tx-strong);
+    color: var(--bg);
+    box-shadow: var(--shadow);
+    font: 500 12px/1.3 var(--sans);
+    white-space: nowrap;
+    pointer-events: none;
+    opacity: 0;
+    translate: 0 -3px;
+    transition: opacity 0.12s ease, translate 0.12s ease;
+  }
+  .tip::before {
+    content: '';
+    position: absolute;
+    top: -4px;
+    left: 9px;
+    width: 8px;
+    height: 8px;
+    background: inherit;
+    border-radius: 1.5px;
+    rotate: 45deg;
+  }
+  .tip .name { overflow: hidden; text-overflow: ellipsis; }
+  .tip kbd {
+    flex: none;
+    padding: 2px 5px;
+    border: 0;
+    border-radius: 4px;
+    background: color-mix(in srgb, var(--bg) 18%, transparent);
+    color: color-mix(in srgb, var(--bg) 80%, transparent);
+    font: 500 10.5px/1 var(--mono);
+  }
+  button:hover .tip { opacity: 1; translate: 0 0; transition-delay: 0.08s; }
+  button:focus-visible .tip { opacity: 1; translate: 0 0; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .dot i, .new, .tip { transition: none; }
+  }
+</style>

@@ -1,0 +1,14 @@
+.{
+    .name = .mdpad,
+    .version = "0.2.0",
+    .fingerprint = 0x710cb3421e3d8cbe,
+    .minimum_zig_version = "0.17.1",
+    .dependencies = .{
+        // Same release as rishikanthc/tap/zmd; compile source for wasm32.
+        .zmd = .{
+            .url = "https://github.com/rishikanthc/zmd/archive/refs/tags/v0.3.0.tar.gz",
+            .hash = "N-V-__8AAJ1TNAA1tlrYazDC1YACdUGiREZZV7M3eg1d_63I",
+        },
+    },
+    .paths = .{ "build.zig", "build.zig.zon", "src", "web" },
+}

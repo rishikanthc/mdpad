@@ -1,0 +1,943 @@
+<script lang="ts">
+  import { onMount } from 'svelte';
+  import { loadZmd, OPT_ALL, type Heading, type Zmd } from './lib/zmd';
+  import { Editor } from './lib/editor/editor';
+  import { History } from './lib/editor/history';
+  import { loadAssets, loadFace, type Mode } from './lib/assets';
+  import * as store from './lib/store';
+  import Contents from './components/Contents.svelte';
+  import TabDots from './components/TabDots.svelte';
+  import TabSwitcher from './components/TabSwitcher.svelte';
+  import welcome from './welcome.md?raw';
+
+  const isMac = /Mac|iPhone|iPad/.test(navigator.platform);
+  const M = isMac ? '⌘' : 'Ctrl';
+  const MODES: [Mode, string, string][] = [
+    ['serif', 'Serif', "'Andada Pro', Georgia, serif"],
+    ['sans', 'Sans', "'Inclusive Sans', sans-serif"],
+  ];
+  /** Spacing levels, drawn as three bars at their line spacing. */
+  const DENSITIES: [store.Density, string, number][] = [
+    ['compact', 'Compact', 3],
+    ['balanced', 'Balanced', 4],
+    ['loose', 'Loose', 5.5],
+  ];
+
+  let settings = $state(store.loadSettings());
+  let outline = $state<Heading[]>([]);
+  let pop = $state<'' | 'copy' | 'more' | 'image'>('');
+  let toastMsg = $state('');
+  let error = $state('');
+  let progress = $state(0);
+  let ready = $state(false);
+  /** Downloading something: the progress bar shows. */
+  let busy = $state(true);
+  /** Focus mode: the chrome fades while typing, until the mouse moves. */
+  let typing = $state(false);
+  let stats = $state({ words: 0, chars: 0 });
+  /** Too narrow for the contents rail beside the column (papra's 64rem). */
+  const NARROW = '(max-width: 63.99rem)';
+  let narrow = $state(window.matchMedia(NARROW).matches);
+
+  let surface: HTMLDivElement;
+  let scroller = $state() as HTMLElement;
+  let help: HTMLDialogElement;
+  let z: Zmd;
+  let ed: Editor;
+  let dirty = false;
+  let name = '';
+  let tabs = $state<store.Tabs>(store.firstTab());
+  /** Each inactive tab's undo history, kept while the page is open. */
+  const histories = new Map<string, History>();
+
+  $effect(() => {
+    store.saveSettings(settings);
+  });
+  $effect(() => {
+    const t = settings.theme;
+    if (t) document.documentElement.dataset.theme = t;
+    else delete document.documentElement.dataset.theme;
+  });
+
+  // ------------------------------------------------------------ the note
+
+  let saveTimer = 0;
+  let infoTimer = 0;
+  // Off the typing path: after a pause, then when the browser is idle.
+  const idle = (f: () => void) => ('requestIdleCallback' in window ? requestIdleCallback(() => f(), { timeout: 1000 }) : setTimeout(f, 0));
+
+  function onChange() {
+    dirty = true;
+    if (settings.focus && !typing) typing = true;
+    clearTimeout(saveTimer);
+    saveTimer = window.setTimeout(() => idle(save), 500);
+    clearTimeout(infoTimer);
+    infoTimer = window.setTimeout(() => idle(refreshInfo), 200);
+  }
+
+  function refreshInfo() {
+    const s = z.stats();
+    stats = { words: s.words, chars: s.chars };
+    outline = z.outline();
+  }
+
+  async function save() {
+    clearTimeout(saveTimer);
+    if (!dirty || previewing) return;
+    dirty = false;
+    const id = tabs.active;
+    const text = ed.value;
+    try {
+      await store.save(id, { text, sel: ed.selection[1], updated: Date.now(), scroll: ed.scrollTop });
+      const n = store.title(text);
+      if ((tabs.names[id] ?? '') !== n) {
+        tabs.names[id] = n;
+        saveTabs();
+      }
+    } catch (e) {
+      dirty = true;
+      toast('Could not save: ' + (e as Error).message);
+    }
+  }
+
+  // ------------------------------------------------------------ tabs
+
+  function saveTabs() {
+    store.saveTabs(tabs).catch((e) => toast('Could not save tabs: ' + (e as Error).message));
+  }
+
+  let switching = false;
+  /** A switch asked for while another was under way: done right after it. */
+  let queued: string | null = null;
+  let queueDone: Promise<void> | null = null;
+  let queueResolve: (() => void) | null = null;
+  async function switchTo(id: string): Promise<void> {
+    if (switching && !sw) {
+      // Fast swipes or keys: the last one asked for wins, none is lost.
+      queued = id;
+      queueDone ??= new Promise((r) => (queueResolve = r));
+      return queueDone;
+    }
+    if (switching || id === tabs.active || !tabs.ids.includes(id)) return;
+    switching = true;
+    try {
+      dirty = true; // keep the caret and scroll position of the tab being left
+      await save();
+      histories.set(tabs.active, ed.swapHistory(new History()));
+      const saved = await store.load(id).catch(() => null);
+      tabs.active = id;
+      saveTabs();
+      ed.load(saved?.text ?? '', saved?.sel ?? 0);
+      ed.swapHistory(histories.get(id) ?? new History());
+      histories.delete(id);
+      refreshInfo();
+      ed.focus(false);
+      const top = saved?.scroll ?? 0;
+      ed.scrollTop = top;
+      requestAnimationFrame(() => (ed.scrollTop = top));
+    } finally {
+      switching = false;
+    }
+    const next = queued;
+    if (next) {
+      const done = queueResolve;
+      queued = null;
+      queueDone = queueResolve = null;
+      await switchTo(next);
+      done?.();
+    }
+  }
+
+  // ------------------------------------------------------------ hold to switch
+
+  // Hold the middle button (the scroll wheel): the carousel opens at the
+  // pointer. Moving the pointer up or down (or turning the wheel) steps
+  // through the tabs, and the editor shows each one as it's reached, live.
+  // Releasing makes the selected tab the active one; Escape, or the window
+  // losing focus, goes back to where it started. While a preview shows,
+  // nothing saves (save() returns early): the editor holds another tab's text.
+
+  /** Pointer travel per tab, px. */
+  const STEP = 32;
+  /** `pos`: the pointer along the drum, in tabs (fractional, a little past
+   *  the ends for the give there); `index`: the tab nearest it. */
+  let sw = $state<{ x: number; y: number; index: number; pos: number } | null>(null);
+  let previewing = false;
+  let swOpening: Promise<void> | null = null;
+  let swFrom = '';
+  let swShown = '';
+  let swHist: History | null = null;
+  let swY = 0;
+  let swRaf = 0;
+  const swNotes = new Map<string, store.Saved | null>();
+
+  function swStart(e: MouseEvent) {
+    if (e.button !== 1 || !ready || switching || sw || tabs.ids.length < 2) return;
+    if ((e.target as Element).closest?.('.tabs, .tools, .pop, dialog, .contents')) return;
+    e.preventDefault(); // no autoscroll
+    const i = tabs.ids.indexOf(tabs.active);
+    sw = { x: e.clientX, y: e.clientY, index: i, pos: i };
+    swY = e.clientY;
+    switching = true;
+    document.documentElement.classList.add('switching');
+    swOpening = (async () => {
+      dirty = true; // keep this tab's caret and scroll
+      await save();
+      previewing = true;
+      swFrom = swShown = tabs.active;
+      swNotes.clear();
+      swNotes.set(swFrom, { text: ed.value, sel: ed.selection[1], updated: 0, scroll: ed.scrollTop });
+      await Promise.all(tabs.ids.filter((id) => id !== swFrom).map(async (id) => swNotes.set(id, await store.load(id).catch(() => null))));
+      swHist = ed.swapHistory(new History());
+      swPreview();
+    })();
+  }
+
+  /** Show the selected tab in the editor (once a frame at most). */
+  function swPreview() {
+    if (swRaf) return;
+    swRaf = requestAnimationFrame(() => {
+      swRaf = 0;
+      if (!sw || !previewing) return;
+      const id = tabs.ids[sw.index];
+      if (id !== swShown) show(id);
+    });
+  }
+
+  let fadeAnim: Animation | null = null;
+  function show(id: string) {
+    const n = swNotes.get(id);
+    // While previewing, the next note comes in with a short crossfade and
+    // slide in the direction of travel, rather than a cut.
+    if (previewing && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      const d = Math.sign(tabs.ids.indexOf(id) - tabs.ids.indexOf(swShown)) || 1;
+      fadeAnim?.cancel();
+      fadeAnim = scroller.animate([{ opacity: 0.35, translate: `0 ${d * 14}px` }, { opacity: 1, translate: '0 0' }], { duration: 260, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' });
+    }
+    ed.load(n?.text ?? '', n?.sel ?? 0);
+    const top = n?.scroll ?? 0;
+    ed.scrollTop = top;
+    requestAnimationFrame(() => (ed.scrollTop = top)); // after a long note's first slice
+    swShown = id;
+    refreshInfo();
+  }
+
+  function swMove(dy: number) {
+    if (!sw) return;
+    const last = tabs.ids.length - 1;
+    // Past either end, only a little travel banks (the drum gives, then
+    // turning back responds at once).
+    sw.pos = Math.max(-0.6, Math.min(last + 0.6, sw.pos + dy / STEP));
+    const i = Math.max(0, Math.min(last, Math.round(sw.pos)));
+    if (i !== sw.index) {
+      sw.index = i;
+      swPreview();
+    }
+  }
+
+  async function swEnd(cancel = false) {
+    if (!sw) return;
+    const pick = sw.index;
+    sw = null;
+    document.documentElement.classList.remove('switching');
+    await swOpening;
+    cancelAnimationFrame(swRaf);
+    swRaf = 0;
+    const id = cancel ? swFrom : tabs.ids[pick];
+    if (id !== swShown) show(id);
+    if (id !== swFrom) {
+      histories.set(swFrom, swHist!);
+      ed.swapHistory(histories.get(id) ?? new History());
+      histories.delete(id);
+      tabs.active = id;
+      saveTabs();
+    } else ed.swapHistory(swHist!);
+    swHist = null;
+    previewing = false;
+    switching = false;
+    swNotes.clear();
+    const top = ed.scrollTop;
+    ed.focus(false);
+    ed.scrollTop = top;
+  }
+
+  function onMouseDown(e: MouseEvent) {
+    const t = e.target as Element;
+    // The middle button is the tab switcher's, even with one tab: never the
+    // browser's autoscroll or paste, which take the caret away.
+    if (e.button === 1 && !t.closest?.('a[href], input, textarea')) e.preventDefault();
+    // Clicking the chrome (buttons, menus, dots, the rail, the count) leaves
+    // the caret in the note; inputs still take focus.
+    if (e.button === 0 && ready && t.closest?.('.tools, .pop, .tabs, .contents:not(.narrow), .count, .scrim') && !t.closest('input, textarea, select')) e.preventDefault();
+    swStart(e);
+  }
+
+  /** Focus fell to the page (a menu closed under it, a button went away):
+   *  give it back to the note, where it was, without scrolling. */
+  function onFocusOut(e: FocusEvent) {
+    // Not when the note itself lets go (a deliberate blur, the window).
+    if (e.relatedTarget || !ready || e.target === surface) return;
+    requestAnimationFrame(() => {
+      if (!document.hasFocus() || help?.open || sw) return;
+      const a = document.activeElement;
+      if (!a || a === document.body || a === document.documentElement) ed.focus(false);
+    });
+  }
+  function onMouseUp(e: MouseEvent) {
+    if (e.button === 1 && sw) {
+      e.preventDefault(); // no middle-click paste
+      swEnd();
+    }
+  }
+  function onSwitcherWheel(e: WheelEvent) {
+    if (!sw) return;
+    e.preventDefault();
+    // A notch: exactly one detent along.
+    const last = tabs.ids.length - 1;
+    const i = Math.max(0, Math.min(last, sw.index + (e.deltaY > 0 ? 1 : -1)));
+    sw.pos = i;
+    if (i !== sw.index) {
+      sw.index = i;
+      swPreview();
+    }
+  }
+
+  /** The tab being switched to (one queued behind a switch under way), else the active one. */
+  const targetIndex = () => tabs.ids.indexOf(queued && tabs.ids.includes(queued) ? queued : tabs.active);
+
+  /** Move `d` tabs along from where switching is headed (no wrapping); resolves once there. */
+  function seek(d: number): Promise<void> | false {
+    const i = targetIndex() + d;
+    if (!ready || i < 0 || i >= tabs.ids.length) return false;
+    return switchTo(tabs.ids[i]);
+  }
+
+  // Two-finger horizontal swipes. A trackpad sends them as wheel events
+  // (deltaX). Each gesture locks to an axis over its first few pixels:
+  // a sideways one moves the note with the fingers (a short rubber band) and
+  // past SWIPE switches tab once, sliding the next note in; a vertical one is
+  // a scroll and never switches, however much it drifts. A gesture ends at a
+  // pause in the events, or when, during the momentum after a switch, the
+  // motion picks up again (a new swipe). Over anything that scrolls
+  // sideways itself (a wide table) the swipe scrolls it instead. Fingers
+  // moving left (deltaX > 0) go to the next tab, as pages turn.
+  const SWIPE = 64;
+  const GAP = 80;
+  interface Gesture { x: number; y: number; axis: '' | 'x' | 'y'; done: boolean; last: number; mag: number }
+  let g: Gesture | null = null;
+  let swipeTimer = 0;
+  let slideAnim: Animation | null = null;
+
+  function scrollsSideways(t: EventTarget | null, dx: number): boolean {
+    for (let el = t instanceof Element ? t : null; el && el !== document.body; el = el.parentElement) {
+      if (el === scroller) break;
+      if (el.scrollWidth <= el.clientWidth + 1) continue;
+      const ox = getComputedStyle(el).overflowX;
+      if (ox !== 'auto' && ox !== 'scroll') continue;
+      const room = dx > 0 ? el.scrollWidth - el.clientWidth - el.scrollLeft : el.scrollLeft;
+      if (room > 1) return true;
+    }
+    return false;
+  }
+
+  const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+  /** The rubber band: follows the fingers, ever more stiffly, up to 56px. */
+  const band = (x: number) => -Math.sign(x) * 56 * (1 - Math.exp(-Math.abs(x) / 150));
+
+  function follow(x: number) {
+    if (reduced() || slideAnim) return;
+    scroller.style.translate = `${band(x).toFixed(2)}px 0`;
+  }
+
+  function settle() {
+    const from = scroller.style.translate;
+    if (!from || from === '0px 0px' || slideAnim) return;
+    scroller.style.translate = '';
+    scroller.animate([{ translate: from }, { translate: '0 0' }], { duration: 420, easing: 'cubic-bezier(0.22, 1.2, 0.36, 1)' });
+  }
+
+  /** Switch d tabs along with the note sliding out and the next sliding in. */
+  async function slideTo(d: number) {
+    const target = targetIndex() + d;
+    if (target < 0 || target >= tabs.ids.length) return settle();
+    if (reduced()) return void seek(d);
+    const from = scroller.style.translate || '0 0';
+    scroller.style.translate = '';
+    slideAnim?.cancel();
+    const out = scroller.animate([{ translate: from, opacity: 1 }, { translate: `${-d * 90}px 0`, opacity: 0 }], { duration: 140, easing: 'cubic-bezier(0.4, 0, 1, 1)', fill: 'forwards' });
+    slideAnim = out;
+    const moved = seek(d);
+    await Promise.all([out.finished.catch(() => {}), moved]);
+    if (slideAnim !== out) return;
+    const back = scroller.animate([{ translate: `${d * 90}px 0`, opacity: 0 }, { translate: '0 0', opacity: 1 }], { duration: 380, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' });
+    out.cancel();
+    slideAnim = back;
+    await back.finished.catch(() => {});
+    if (slideAnim === back) slideAnim = null;
+  }
+
+  function onWheel(e: WheelEvent) {
+    if (sw || e.ctrlKey || !ready) return;
+    const k = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? innerHeight : 1;
+    const dx = e.deltaX * k;
+    const dy = e.deltaY * k;
+    const mag = Math.hypot(dx, dy);
+    const now = e.timeStamp;
+    const fresh =
+      !g ||
+      now - g.last > GAP ||
+      // Momentum dying down, then motion again: a new gesture.
+      ((g.done || g.axis === 'y') && g.mag < 6 && mag > Math.max(8, g.mag * 2.5)) ||
+      (g.axis === 'y' && g.mag < 10 && Math.abs(dx) > 3 * Math.abs(dy) && Math.abs(dx) > 4);
+    if (fresh) {
+      if (g && !g.done) settle();
+      g = { x: 0, y: 0, axis: '', done: false, last: now, mag };
+    }
+    const G = g!;
+    G.last = now;
+    G.mag = mag;
+    clearTimeout(swipeTimer);
+    swipeTimer = window.setTimeout(() => {
+      if (g && !g.done) settle();
+      g = null;
+    }, GAP + 20);
+    if (G.done || G.axis === 'y') return;
+    G.x += dx;
+    G.y += dy;
+    if (!G.axis) {
+      if (Math.hypot(G.x, G.y) < 10) return;
+      G.axis = Math.abs(G.x) > 1.2 * Math.abs(G.y) && !scrollsSideways(e.target, G.x) ? 'x' : 'y';
+      if (G.axis === 'y') return;
+    }
+    follow(G.x);
+    if (Math.abs(G.x) < SWIPE) return;
+    G.done = true;
+    slideTo(G.x > 0 ? 1 : -1);
+  }
+
+  // On a touch screen: two fingers down, moved mostly sideways.
+  let touch: { x: number; y: number } | null = null;
+  const mid = (t: TouchList) => ({ x: (t[0].clientX + t[1].clientX) / 2, y: (t[0].clientY + t[1].clientY) / 2 });
+  function onTouchStart(e: TouchEvent) {
+    touch = e.touches.length === 2 ? mid(e.touches) : null;
+  }
+  function onTouchMove(e: TouchEvent) {
+    if (!touch || e.touches.length !== 2) return;
+    const m = mid(e.touches);
+    const dx = m.x - touch.x;
+    if (Math.abs(dx) > 80 && Math.abs(dx) > 2 * Math.abs(m.y - touch.y)) {
+      slideTo(dx < 0 ? 1 : -1);
+      touch = null;
+    }
+  }
+
+  async function newTab() {
+    pop = '';
+    if (tabs.ids.length >= store.MAX_TABS) return toast(`At most ${store.MAX_TABS} tabs`);
+    const id = store.newTabId();
+    tabs.ids.splice(tabs.ids.indexOf(tabs.active) + 1, 0, id);
+    tabs.names[id] = '';
+    await switchTo(id);
+  }
+
+  async function closeTab(id = tabs.active) {
+    pop = '';
+    if (tabs.ids.length === 1) return toast("The last tab can't be closed");
+    const text = id === tabs.active ? ed.value : ((await store.load(id).catch(() => null))?.text ?? '');
+    if (text.trim() && !confirm(`Close “${tabs.names[id] || 'Untitled'}”? Its text will be deleted from this browser.`)) return;
+    const i = tabs.ids.indexOf(id);
+    if (id === tabs.active) await switchTo(tabs.ids[i + 1] ?? tabs.ids[i - 1]);
+    if (id === tabs.active) return; // the switch didn't happen (another was under way)
+    tabs.ids.splice(tabs.ids.indexOf(id), 1);
+    delete tabs.names[id];
+    histories.delete(id);
+    saveTabs();
+    await store.remove(id).catch(() => {});
+    toast('Tab closed');
+  }
+
+  function clear() {
+    pop = '';
+    if (!ed.value) return;
+    ed.apply(0, ed.value.length, '', [0, 0]);
+    ed.focus();
+    toast(`Cleared · ${M} Z to undo`);
+  }
+
+  function download() {
+    pop = '';
+    name = store.title(ed.value);
+    store.download(store.slug(name) + '.md', ed.value);
+  }
+
+  // ------------------------------------------------------------ images
+
+  let imageUrl = $state('');
+  let imageInput = $state() as HTMLInputElement;
+  let fileInput: HTMLInputElement;
+
+  /** Kept images' object URLs, made once per image. */
+  async function imageSource(id: string): Promise<string | null> {
+    const b = await store.getImage(id);
+    return b ? URL.createObjectURL(b) : null;
+  }
+
+  async function keepImages(files: File[]): Promise<string[]> {
+    try {
+      return await Promise.all(files.map((f) => store.putImage(f)));
+    } catch (e) {
+      toast('Could not keep the image: ' + (e as Error).message);
+      throw e;
+    }
+  }
+
+  function openImage() {
+    if (!ready) return;
+    imageUrl = '';
+    pop = pop === 'image' ? '' : 'image';
+    if (pop) requestAnimationFrame(() => imageInput?.focus());
+  }
+
+  function insertUrl(e: SubmitEvent) {
+    e.preventDefault();
+    const url = imageUrl.trim();
+    if (!url) return;
+    pop = '';
+    ed.focus();
+    ed.insertImages([{ url }]);
+  }
+
+  function chooseFiles() {
+    const files = Array.from(fileInput.files ?? []).filter((f) => f.type.startsWith('image/'));
+    fileInput.value = '';
+    pop = '';
+    ed.focus();
+    if (files.length) ed.addImages(files);
+  }
+
+  /** Files dropped outside the note: never let the browser open them. */
+  function onWindowDrag(e: DragEvent) {
+    if (e.dataTransfer && Array.from(e.dataTransfer.types).includes('Files') && !e.defaultPrevented) {
+      e.preventDefault();
+      if (e.type === 'dragover') e.dataTransfer.dropEffect = 'none';
+    }
+  }
+
+  function copy(plain: boolean) {
+    pop = '';
+    const [a, b] = ed.selection;
+    navigator.clipboard.writeText(ed.copyText(plain)).then(
+      () => toast(`${a === b ? 'Note' : 'Selection'} copied as ${plain ? 'plain text' : 'Markdown'}`),
+      () => toast('Clipboard unavailable'),
+    );
+  }
+
+  // ------------------------------------------------------------ chrome
+
+  let toastTimer = 0;
+  function toast(msg: string) {
+    toastMsg = msg;
+    clearTimeout(toastTimer);
+    toastTimer = window.setTimeout(() => (toastMsg = ''), 2200);
+  }
+
+  async function setMode(m: Mode) {
+    if (m === settings.mode) return;
+    busy = true;
+    progress = 0;
+    await loadFace(m, (p) => (progress = p));
+    settings.mode = m;
+    document.documentElement.dataset.mode = m;
+    busy = false;
+  }
+
+  function setDensity(d: store.Density) {
+    settings.density = d;
+    document.documentElement.dataset.density = d;
+  }
+
+  /** The contents: on a wide window the rail (a setting, kept); on a
+   *  narrow one a drawer (closes after a jump, never opens on load). */
+  let drawer = $state(false);
+  const showContents = $derived(narrow ? drawer : settings.outline);
+
+  function toggleOutline() {
+    if (narrow) drawer = !drawer;
+    else settings.outline = !settings.outline;
+    if (showContents) outline = z.outline();
+  }
+
+  function toggleTheme() {
+    const dark = settings.theme ? settings.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+    settings.theme = dark ? 'light' : 'dark';
+  }
+
+  function setFocus(on: boolean) {
+    settings.focus = on;
+    surface.classList.toggle('focus', on);
+    if (!on) typing = false;
+  }
+
+  function setTypewriter(on: boolean) {
+    settings.typewriter = on;
+    surface.classList.toggle('tw', on);
+    ed.typewriter = on;
+    if (on) ed.focus();
+  }
+
+  let mx = 0;
+  let my = 0;
+  function onMouseMove(e: MouseEvent) {
+    if (sw) {
+      swMove(e.clientY - swY);
+      swY = e.clientY;
+      return;
+    }
+    if (typing && Math.abs(e.clientX - mx) + Math.abs(e.clientY - my) > 6) typing = false;
+    mx = e.clientX;
+    my = e.clientY;
+  }
+
+  function setRaw(on: boolean) {
+    settings.raw = on;
+    surface.classList.toggle('raw', on);
+  }
+
+  function jump(h: Heading) {
+    ed.focus();
+    ed.select(h.off, h.off, false);
+    ed.scrollToOffset(h.off);
+    drawer = false;
+  }
+
+  function onKey(e: KeyboardEvent) {
+    const mod = isMac ? e.metaKey : e.ctrlKey;
+    const k = e.key.toLowerCase();
+    if (e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && /^Digit\d$/.test(e.code)) {
+      // Alt 1…9: tabs 1…9; Alt 0: tab 10. (By key position, so it works
+      // where Alt with a digit types a character, as on a Mac.)
+      e.preventDefault();
+      const n = +e.code.slice(5);
+      const id = tabs.ids[n === 0 ? 9 : n - 1];
+      if (id && ready) switchTo(id);
+    } else if (e.altKey && !mod && (e.code === 'KeyN' || e.code === 'KeyW')) {
+      e.preventDefault();
+      if (!ready) return;
+      if (e.code === 'KeyN') newTab();
+      else closeTab();
+    } else if (mod && k === 's') {
+      e.preventDefault();
+      if (e.shiftKey) download();
+      else save().then(() => toast('Saved in this browser'));
+    } else if (e.altKey && !mod && !e.shiftKey && e.code === 'KeyI') {
+      e.preventDefault();
+      openImage();
+    } else if (mod && e.key === '.') {
+      e.preventDefault();
+      toggleOutline();
+    } else if (e.altKey && !mod && (e.code === 'KeyT' || e.code === 'KeyM')) {
+      e.preventDefault();
+      if (e.code === 'KeyT') toggleTheme();
+      else setRaw(!settings.raw);
+    } else if (e.key === 'Escape' && sw) {
+      e.preventDefault();
+      swEnd(true);
+    } else if (e.key === 'Escape') {
+      pop = '';
+    }
+  }
+
+  // ------------------------------------------------------------ start
+
+  onMount(() => {
+    const mq = window.matchMedia(NARROW);
+    const onMq = () => (narrow = mq.matches);
+    mq.addEventListener('change', onMq);
+    const flush = () => {
+      if (document.hidden) save();
+    };
+    document.addEventListener('visibilitychange', flush);
+    window.addEventListener('pagehide', save);
+    // Not passive: while the switcher is open the wheel steps through tabs instead of scrolling.
+    window.addEventListener('wheel', onSwitcherWheel, { passive: false, capture: true });
+    const cancelSwitch = () => swEnd(true);
+    window.addEventListener('blur', cancelSwitch);
+
+    (async () => {
+      const known = await store.loadTabs().catch(() => null);
+      if (known) tabs = known;
+      const [wasm, saved] = await Promise.all([loadAssets(settings.mode, (p) => (progress = p)), store.load(tabs.active).catch(() => null)]);
+      z = await loadZmd(wasm);
+      z.init(OPT_ALL);
+      ed = new Editor(surface, z, {
+        scroller,
+        onChange,
+        onLink: (href) => window.open(href, '_blank', 'noopener'),
+        image: imageSource,
+        onFiles: keepImages,
+      });
+      surface.spellcheck = settings.spellcheck;
+      surface.classList.toggle('raw', settings.raw);
+      surface.classList.toggle('focus', settings.focus);
+      surface.classList.toggle('tw', settings.typewriter);
+      ed.typewriter = settings.typewriter;
+      (window as unknown as { mdpad: object }).mdpad = { ed, z };
+      // The welcome note only on a first visit, not in an empty tab.
+      ed.load(saved ? saved.text : known ? '' : welcome, saved?.sel ?? 0);
+      if (!known) {
+        tabs.names[tabs.active] = store.title(ed.value);
+        saveTabs();
+      }
+      refreshInfo();
+      ready = true;
+      busy = false;
+      ed.focus();
+      if (saved?.scroll) ed.scrollTop = saved.scroll;
+    })().catch((err) => {
+      console.error(err);
+      error = String((err as Error).message ?? err);
+    });
+
+    return () => {
+      mq.removeEventListener('change', onMq);
+      document.removeEventListener('visibilitychange', flush);
+      window.removeEventListener('pagehide', save);
+      window.removeEventListener('wheel', onSwitcherWheel, { capture: true });
+      window.removeEventListener('blur', cancelSwitch);
+      ed?.destroy();
+    };
+  });
+</script>
+
+<svelte:window onkeydown={onKey} onmousemove={onMouseMove} onmousedown={onMouseDown} onmouseup={onMouseUp} onauxclick={(e) => (sw || e.button === 1) && e.preventDefault()} onwheel={onWheel} ontouchstart={onTouchStart} ontouchmove={onTouchMove} ondragover={onWindowDrag} ondrop={onWindowDrag} onfocusout={onFocusOut} />
+
+<div class="progress" class:done={!busy} style:transform="scaleX({progress})" aria-hidden="true"></div>
+
+{#if sw}
+  <TabSwitcher ids={tabs.ids} names={tabs.names} index={sw.index} pos={sw.pos} x={sw.x} y={sw.y} />
+{/if}
+{#if ready}
+  <TabDots ids={tabs.ids} active={sw ? tabs.ids[sw.index] : tabs.active} names={tabs.names} max={store.MAX_TABS} hush={typing && !pop} onpick={switchTo} onnew={newTab} onclose={closeTab} />
+{/if}
+
+<nav class="tools" class:ready class:hush={typing && !pop} aria-label="Tools">
+  <button class:on={showContents} title="Contents ({M} .)" aria-label="Contents" aria-pressed={showContents} onclick={toggleOutline}>
+    <svg class="i" viewBox="0 0 24 24"><path d="M4 6h16M4 12h10M4 18h13" /></svg>
+  </button>
+  <div class="anchor">
+    <button class:on={pop === 'copy'} title="Copy" aria-label="Copy" aria-haspopup="menu" aria-expanded={pop === 'copy'} onclick={() => (pop = pop === 'copy' ? '' : 'copy')}>
+      <svg class="i" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2.5" /><path d="M15 9V6.5A2.5 2.5 0 0 0 12.5 4h-6A2.5 2.5 0 0 0 4 6.5v6A2.5 2.5 0 0 0 6.5 15H9" /></svg>
+    </button>
+    {#if pop === 'copy'}
+      <div class="pop" role="menu">
+        <button role="menuitem" onclick={() => copy(false)}>Copy as Markdown</button>
+        <button role="menuitem" onclick={() => copy(true)}>Copy as plain text</button>
+      </div>
+    {/if}
+  </div>
+  <div class="anchor">
+    <button class:on={pop === 'image'} title="Insert image (Alt I)" aria-label="Insert image" aria-haspopup="dialog" aria-expanded={pop === 'image'} onclick={openImage}>
+      <svg class="i" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="2.5" /><circle cx="9.5" cy="10" r="1.6" /><path d="m5 17 4.5-4.5 3.5 3.5 2.5-2.5L19.5 18" /></svg>
+    </button>
+    {#if pop === 'image'}
+      <div class="pop image" role="dialog" aria-label="Insert image">
+        <form onsubmit={insertUrl}>
+          <input bind:this={imageInput} bind:value={imageUrl} type="url" placeholder="Image address (https://…)" aria-label="Image address" />
+          <button type="submit" class="go" disabled={!imageUrl.trim()}>Insert</button>
+        </form>
+        <button onclick={() => fileInput.click()}>Choose from this device… <kbd>kept in the browser</kbd></button>
+        <p class="hint">Or drop or paste an image into the note. Under it, <code>: text</code> is its caption; <code>{'{'}.wide{'}'}</code> after it lets it span the margins.</p>
+      </div>
+    {/if}
+  </div>
+  <input bind:this={fileInput} type="file" accept="image/*" multiple hidden onchange={chooseFiles} />
+  <button title="Download .md (⇧{M} S)" aria-label="Download Markdown" onclick={download}>
+    <svg class="i" viewBox="0 0 24 24"><path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19h14" /></svg>
+  </button>
+  <button title="Clear note" aria-label="Clear note" onclick={clear}>
+    <svg class="i" viewBox="0 0 24 24"><path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12" /></svg>
+  </button>
+  <div class="anchor">
+    <button class:on={pop === 'more'} title="More" aria-label="More" aria-haspopup="menu" aria-expanded={pop === 'more'} onclick={() => (pop = pop === 'more' ? '' : 'more')}>
+      <svg class="i" viewBox="0 0 24 24"><circle cx="6" cy="12" r="1.2" /><circle cx="12" cy="12" r="1.2" /><circle cx="18" cy="12" r="1.2" /></svg>
+    </button>
+    {#if pop === 'more'}
+      <div class="pop" role="menu">
+        <div class="grp">Type</div>
+        <div class="seg" role="radiogroup" aria-label="Type">
+          {#each MODES as [m, label, family] (m)}
+            <button role="radio" aria-checked={settings.mode === m} class:on={settings.mode === m} onclick={() => setMode(m)}><span style:font-family={family}>Aa</span> {label}</button>
+          {/each}
+        </div>
+        <div class="grp">Spacing</div>
+        <div class="seg three" role="radiogroup" aria-label="Spacing">
+          {#each DENSITIES as [d, label, gap] (d)}
+            <button role="radio" aria-checked={settings.density === d} class:on={settings.density === d} title={label} onclick={() => setDensity(d)}>
+              <svg class="i lines" viewBox="0 0 16 16" aria-hidden="true">
+                {#each [0, 1, 2] as k (k)}<path d="M2 {8 + (k - 1) * gap}h{k === 2 ? 8 : 12}" />{/each}
+              </svg>
+              {label}
+            </button>
+          {/each}
+        </div>
+        <label class="row">Focus mode<input class="switch" type="checkbox" role="switch" checked={settings.focus} onchange={(e) => setFocus(e.currentTarget.checked)} /></label>
+        <label class="row">Typewriter scrolling<input class="switch" type="checkbox" role="switch" checked={settings.typewriter} onchange={(e) => setTypewriter(e.currentTarget.checked)} /></label>
+        <label class="row">Show all markup <kbd>Alt M</kbd><input class="switch" type="checkbox" role="switch" checked={settings.raw} onchange={(e) => setRaw(e.currentTarget.checked)} /></label>
+        <label class="row">Spellcheck<input class="switch" type="checkbox" role="switch" checked={settings.spellcheck} onchange={(e) => { settings.spellcheck = e.currentTarget.checked; surface.spellcheck = settings.spellcheck; }} /></label>
+        <hr />
+        <button role="menuitem" onclick={newTab} disabled={tabs.ids.length >= store.MAX_TABS}>New tab <kbd>Alt N</kbd></button>
+        <button role="menuitem" onclick={() => closeTab()} disabled={tabs.ids.length === 1}>Close tab <kbd>Alt W</kbd></button>
+        <hr />
+        <button role="menuitem" onclick={() => { pop = ''; toggleTheme(); }}>Toggle theme <kbd>Alt T</kbd></button>
+        <button role="menuitem" onclick={() => { pop = ''; help.showModal(); }}>Keyboard shortcuts</button>
+      </div>
+    {/if}
+  </div>
+</nav>
+{#if pop}<button class="scrim" aria-label="Close" onclick={() => (pop = '')}></button>{/if}
+
+{#if ready && showContents}
+  <Contents headings={outline} {scroller} {narrow} hush={typing} locate={(y) => ed.offsetAtY(y)} onjump={jump} />
+{/if}
+
+<div class="scroll" class:ready bind:this={scroller}>
+  <div bind:this={surface} data-placeholder="Start writing…" aria-label="Note"></div>
+</div>
+
+<div class="count" class:ready class:hush={typing} aria-live="off">{stats.words.toLocaleString()} {stats.words === 1 ? 'word' : 'words'} · {stats.chars.toLocaleString()} {stats.chars === 1 ? 'char' : 'chars'}</div>
+
+{#if error}
+  <div class="fatal">mdpad couldn't start: {error}</div>
+{/if}
+{#if toastMsg}<div class="toast" role="status">{toastMsg}</div>{/if}
+
+<dialog bind:this={help} onclose={() => ed?.focus(false)}>
+  <h2>Shortcuts</h2>
+  <table>
+    <tbody>
+      <tr><td><kbd>{M} B</kbd> <kbd>I</kbd> <kbd>E</kbd> <kbd>K</kbd></td><td>Bold, italic, code, link</td></tr>
+      <tr><td><kbd>{M} ⇧ X</kbd></td><td>Strikethrough</td></tr>
+      <tr><td><kbd>{M} ⇧ H</kbd></td><td>Cycle heading level</td></tr>
+      <tr><td><kbd>{M} Enter</kbd></td><td>Toggle task on the line</td></tr>
+      <tr><td><kbd>Tab</kbd> <kbd>⇧ Tab</kbd></td><td>Indent, outdent</td></tr>
+      <tr><td><kbd>Enter</kbd></td><td>Continue list, task or quote</td></tr>
+      <tr><td><kbd>{M} click</kbd></td><td>Open link</td></tr>
+      <tr><td><kbd>{M} .</kbd></td><td>Contents</td></tr>
+      <tr><td><kbd>Alt M</kbd></td><td>Show all markup</td></tr>
+      <tr><td><kbd>Alt I</kbd></td><td>Insert image (or drop, paste one)</td></tr>
+      <tr><td><kbd>{M} S</kbd> <kbd>{M} ⇧ S</kbd></td><td>Save now, download .md</td></tr>
+      <tr><td><kbd>Alt 1</kbd>…<kbd>9</kbd> <kbd>0</kbd></td><td>Go to tab 1…9, 10</td></tr>
+      <tr><td>Two-finger swipe ⟷</td><td>Next, previous tab</td></tr>
+      <tr><td>Hold middle button, move ↕</td><td>Flip through tabs; release to pick</td></tr>
+      <tr><td><kbd>Alt N</kbd> <kbd>Alt W</kbd></td><td>New tab, close tab</td></tr>
+      <tr><td><kbd>Alt T</kbd></td><td>Toggle theme</td></tr>
+    </tbody>
+  </table>
+  <p class="muted">Notes save to this browser as you type.</p>
+  <form method="dialog"><button>Close</button></form>
+</dialog>
+
+<style>
+  .scroll { position: fixed; inset: 0; overflow: auto; overscroll-behavior: contain; overscroll-behavior-x: none; opacity: 0; transition: opacity 0.35s ease; }
+  .scroll.ready { opacity: 1; }
+
+  .progress {
+    position: fixed; top: 0; left: 0; right: 0; height: 2px; z-index: 80;
+    background: var(--accent); transform-origin: 0 50%; transition: transform 0.2s ease, opacity 0.4s ease 0.15s;
+  }
+  .progress.done { opacity: 0; }
+
+  .tools {
+    position: fixed; top: 14px; right: 16px; z-index: 40;
+    display: flex; gap: 2px; padding: 3px;
+    border-radius: 11px;
+    background: color-mix(in srgb, var(--bg) 82%, transparent);
+    backdrop-filter: blur(8px);
+    opacity: 0; transition: opacity 0.3s ease, box-shadow 0.2s ease;
+  }
+  .tools.ready { opacity: 1; }
+  .tools:hover, .tools:focus-within { box-shadow: 0 0 0 1px var(--ui); }
+  .tools > button, .anchor > button {
+    display: grid; place-items: center; width: 30px; height: 30px; border: 0; border-radius: 8px;
+    background: transparent; color: var(--tx-3); cursor: pointer; transition: color 0.15s ease, background-color 0.15s ease;
+  }
+  .tools button:hover { color: var(--tx); background: var(--ui); }
+  .tools button.on { color: var(--accent); }
+  .anchor { position: relative; }
+  .pop {
+    position: absolute; right: 0; top: 38px; z-index: 45; min-width: 252px; padding: 5px;
+    background: var(--bg); border: 1px solid var(--ui); border-radius: 10px; box-shadow: var(--shadow);
+  }
+  .pop button, .pop label {
+    display: flex; align-items: center; gap: 9px; width: 100%; height: 32px; padding: 0 9px; border: 0; border-radius: 6px;
+    background: transparent; text-align: left; cursor: pointer; font-size: 13px; color: var(--tx); white-space: nowrap;
+  }
+  .pop button:hover, .pop label:hover { background: var(--bg-2); }
+  .pop button:disabled { color: var(--tx-3); cursor: default; background: transparent; }
+  .pop kbd { margin-left: auto; }
+  .pop.image { width: 340px; }
+  .pop.image form { display: flex; gap: 5px; padding: 3px 3px 6px; }
+  .pop.image input {
+    flex: 1; min-width: 0; height: 32px; padding: 0 10px;
+    border: 1px solid var(--ui-2); border-radius: 7px; background: var(--bg); color: var(--tx);
+    font: 13px var(--sans); outline: none;
+  }
+  .pop.image input:focus { border-color: var(--accent); }
+  .pop.image .go { width: auto; height: 32px; padding: 0 12px; background: var(--tx-strong); color: var(--bg); border-radius: 7px; }
+  .pop.image .go:hover { background: var(--tx); }
+  .pop.image .go:disabled { background: var(--ui); color: var(--tx-3); }
+  .pop.image kbd { font-size: 10px; }
+  .pop .hint { margin: 4px 10px 6px; font: 12px/1.45 var(--sans); color: var(--tx-3); }
+  .pop .hint code { font: 11px var(--mono); color: var(--tx-2); }
+  .pop .seg { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; padding: 3px; margin-bottom: 4px; background: var(--bg-2); border-radius: 8px; }
+  .pop .seg button { flex: 1; justify-content: center; height: 30px; border-radius: 6px; color: var(--tx-2); }
+  .pop .seg button:hover { background: var(--ui); }
+  .pop .seg button.on { background: var(--bg); color: var(--tx); box-shadow: 0 0 0 1px var(--ui), 0 1px 2px #100f0f14; }
+  .pop .seg.three { grid-template-columns: 1fr 1fr 1fr; }
+  .pop .seg.three button { gap: 5px; padding: 0 6px; font-size: 12px; }
+  .pop .seg span { font-size: 15px; }
+  .pop .seg svg.lines { width: 14px; height: 14px; flex: none; stroke-width: 1.5; }
+  .pop .grp { padding: 4px 6px 4px; font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--tx-3); }
+  .pop .row kbd { margin-left: auto; }
+  .pop .row { cursor: pointer; }
+  .pop .row kbd + .switch { margin-left: 8px; }
+  .switch {
+    appearance: none; -webkit-appearance: none; flex: none; margin: 0 0 0 auto;
+    position: relative; width: 28px; height: 16px; border-radius: 999px; cursor: pointer;
+    background: var(--ui-3); transition: background-color 0.18s ease;
+  }
+  .switch::after {
+    content: ''; position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; border-radius: 50%;
+    background: var(--bg); box-shadow: 0 1px 2px #100f0f33; transition: transform 0.18s ease;
+  }
+  .switch:checked { background: var(--accent); }
+  .switch:checked::after { transform: translateX(12px); }
+  .switch:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .pop hr { border: 0; border-top: 1px solid var(--ui); margin: 4px 2px; }
+  .scrim { position: fixed; inset: 0; z-index: 39; background: transparent; border: 0; cursor: default; }
+
+  .count {
+    position: fixed; right: 20px; bottom: 14px; z-index: 20; pointer-events: none;
+    font-size: 12px; color: var(--tx-3); font-variant-numeric: tabular-nums; letter-spacing: 0.01em;
+    opacity: 0; transition: opacity 0.3s ease;
+  }
+  .count.ready { opacity: 1; }
+  /* Focus mode, while typing. */
+  .tools.hush, .count.hush { opacity: 0; transition: opacity 0.6s ease; }
+
+  .toast {
+    position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%); z-index: 50;
+    padding: 8px 14px; border-radius: 9px; background: var(--tx-strong); color: var(--bg); font-size: 13px; box-shadow: var(--shadow);
+  }
+  .fatal { position: fixed; inset: 0; padding: 15vh 24px; background: var(--bg); color: var(--tx); font-size: 15px; z-index: 70; text-align: center; }
+  dialog {
+    border: 1px solid var(--ui); border-radius: 14px; background: var(--bg); color: var(--tx);
+    padding: 22px 26px; box-shadow: var(--shadow); max-width: 480px;
+  }
+  dialog::backdrop { background: color-mix(in srgb, var(--black) 35%, transparent); }
+  dialog h2 { margin: 0 0 14px; font-size: 16px; font-weight: 600; letter-spacing: -0.01em; }
+  dialog td { padding: 5px 18px 5px 0; font-size: 13px; color: var(--tx-2); }
+  dialog form { text-align: right; margin-top: 14px; }
+  dialog form button { padding: 6px 14px; border-radius: 8px; border: 1px solid var(--ui); background: var(--bg-2); cursor: pointer; font-size: 13px; }
+  .muted { color: var(--tx-3); font-size: 12.5px; }
+</style>
