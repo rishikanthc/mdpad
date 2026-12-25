@@ -6,8 +6,8 @@
     .dependencies = .{
         // Same release as rishikanthc/tap/zmd; compile source for wasm32.
         .zmd = .{
-            .url = "https://github.com/rishikanthc/zmd/archive/refs/tags/v0.3.0.tar.gz",
-            .hash = "zmd-0.3.0-kfebYZ1TNADTZbK-1NMy7QrvUI9FslHLNXRolIcjX1BY",
+            .url = "https://github.com/rishikanthc/zmd/archive/refs/tags/v0.3.1.tar.gz",
+            .hash = "zmd-0.3.1-kfebYdFTNADfMG79SZNr17GiGR09ldLeG9PwY5_8POX0",
         },
     },
     .paths = .{ "build.zig", "build.zig.zon", "src", "web" },

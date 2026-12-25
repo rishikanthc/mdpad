@@ -31,6 +31,8 @@ jobs:
       - run: npm ci
       - run: npm run check
       - run: npm run build
+      - name: Verify parser and export options
+        run: node tests/options.ts
       - run: npm run fuzz -- 20000 42
       - run: npx playwright-core install --with-deps chromium
       - name: Verify offline app

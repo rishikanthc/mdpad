@@ -34,7 +34,7 @@ npm run dev
 Open the address Vite prints (normally <http://localhost:5173>).
 The first build downloads the pinned zmd source, so it needs internet access.
 
-The parser is pinned to **zmd v0.3.0**, the release distributed by
+The parser is pinned to **zmd v0.3.1**, the release distributed by
 [`rishikanthc/tap/zmd`](https://github.com/rishikanthc/homebrew-tap/blob/HEAD/Formula/zmd.rb).
 You do not need a separate zmd checkout. `brew install rishikanthc/tap/zmd`
 installs its native CLI and library; mdpad instead compiles the same release's
