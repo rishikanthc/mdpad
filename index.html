@@ -5,8 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <title>mdpad</title>
   <meta name="description" content="A fast Markdown scratchpad with live preview, powered by zmd compiled to WebAssembly.">
+  <meta name="theme-color" content="#fffcf0" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#282726" media="(prefers-color-scheme: dark)">
+  <meta name="apple-mobile-web-app-title" content="mdpad">
   <meta name="color-scheme" content="light dark">
-  <link rel="icon" href="./icon.svg" type="image/svg+xml">
+  <link id="app-icon" rel="icon" href="./icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="./icon-180.png">
   <link rel="manifest" href="./manifest.webmanifest">
   <script>
     // Theme, type mode and spacing before first paint.
@@ -21,6 +25,7 @@
       d.mode = m === 'sans' || /^(onest|inclusive|linen|meadow)$/.test(m) ? 'sans' : 'serif';
       if (/^(compact|balanced|loose)$/.test(s.density)) d.density = s.density;
     } catch (e) {}
+    document.getElementById('app-icon').href = d.theme === 'dark' ? './icon-dark.svg' : d.theme === 'light' ? './icon-light.svg' : './icon.svg';
   </script>
 </head>
 <body>

@@ -1,10 +1,35 @@
 {
   "name": "mdpad",
   "short_name": "mdpad",
-  "description": "A fast Markdown scratchpad with live preview.",
+  "description": "A Markdown scratchpad with notes saved on your device.",
   "start_url": "./",
   "display": "standalone",
-  "background_color": "#fbfaf8",
-  "theme_color": "#e8590c",
-  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml" }]
+  "background_color": "#fffcf0",
+  "theme_color": "#fffcf0",
+  "icons": [
+    {
+      "src": "icon-light.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ],
+  "id": "./",
+  "scope": "./",
+  "categories": [
+    "productivity",
+    "utilities"
+  ]
 }

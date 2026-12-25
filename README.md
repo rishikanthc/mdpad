@@ -13,7 +13,8 @@ There is no account or sync server. Clearing the site's browser data deletes
 your notes and images, so download anything you want to keep. Images pasted or
 dropped into a note use local `img:` links: a downloaded `.md` file includes
 those links, **not the image files**. Images linked by URL are fetched from
-their original hosts.
+their original hosts and cached after loading. A URL that has never loaded
+still needs a connection; paste or upload an image to store it with your notes.
 
 ## Run locally
 
@@ -50,8 +51,29 @@ opening `index.html` directly from disk is not supported. URLs are relative,
 so the app can also live under a subdirectory. Deploy the whole directory,
 including `licenses/`.
 
-A service worker caches the app for offline use after the first successful
-load. Service workers require HTTPS, except on localhost.
+## Install and use offline
+
+Open the app online once, then open **More** (⋯). Wait for **Ready offline**:
+this means the app, parser, fonts, math and diagram libraries have all been
+saved. You can then close and reopen it without a connection, write notes,
+add local images, change fonts, render math and diagrams, and download Markdown.
+Installing is optional; offline use also works in a regular browser tab.
+
+Use **Install mdpad** in More when your browser offers it. On iPhone or iPad,
+open the site in Safari and choose **Share → Add to Home Screen**. Other
+browsers provide installation in their address bar or menu. The installed
+app uses the Fold icon and opens in its own window.
+
+If offline setup fails, More offers a retry. Updates download in the
+background and take effect after you close all mdpad windows and reopen.
+They never force a reload while you are writing. Notes and saved images
+stay in place across updates.
+
+Offline support requires HTTPS or localhost and a production build;
+`npm run dev` does not install a service worker. The first visit and new
+remote images require a connection. Browser storage can be cleared or
+evicted, so keep exports of notes you need to preserve. Installation requests
+persistent storage where the browser supports it, but does not provide a backup.
 
 ## Editing
 
@@ -99,10 +121,14 @@ In another terminal:
 node tests/e2e.mjs
 node tests/latency.mjs
 node tests/responsive.mjs # add webkit to use WebKit
+node tests/offline.mjs    # starts its own local servers; build first
+node tests/offline.mjs webkit
 ```
 
 The responsive checks cover phone, tablet, desktop, landscape, and reduced-height
-viewports. They save screenshots in `test-results/responsive/`.
+viewports. They save screenshots in `test-results/responsive/`. The offline
+checks cover reopening the app without a network, lazy-loaded features, image
+storage, export, failed installation, updates, and subdirectory isolation.
 
 Set `CHROME` to use an existing Chromium executable, or install WebKit with
 `npx playwright-core install webkit` and run `node tests/e2e.mjs webkit`.

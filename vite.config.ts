@@ -1,6 +1,6 @@
 import { defineConfig, type Plugin } from 'vite';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
-import { readFileSync, readdirSync } from 'node:fs';
+import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 
 /** Keep license notices with redistributed fonts and application files. */
@@ -28,12 +28,18 @@ function serviceWorker(): Plugin {
   return {
     name: 'mdpad-sw',
     apply: 'build',
-    generateBundle(_opts, bundle) {
-      const files = Object.keys(bundle).filter((f) => !f.endsWith('.map'));
-      files.push('manifest.webmanifest', 'icon.svg');
-      const version = createHash('sha256').update(files.sort().join()).digest('hex').slice(0, 10);
-      const src = readFileSync('web/sw.template.js', 'utf8').replace('__VERSION__', version).replace('__FILES__', JSON.stringify(files));
-      this.emitFile({ type: 'asset', fileName: 'sw.js', source: src });
+    writeBundle(options) {
+      const dir = options.dir ?? 'dist';
+      const files = readdirSync(dir, { recursive: true, withFileTypes: true })
+        .filter((entry) => entry.isFile())
+        .map((entry) => `${entry.parentPath}/${entry.name}`.slice(dir.length + 1))
+        .filter((file) => file !== 'sw.js' && !file.endsWith('.map')).sort();
+      const template = readFileSync('web/sw.template.js', 'utf8');
+      const hash = createHash('sha256').update(template);
+      for (const file of files) hash.update(file).update(readFileSync(`${dir}/${file}`));
+      const version = hash.digest('hex').slice(0, 16);
+      const source = template.replace('__VERSION__', version).replace('__FILES__', JSON.stringify(files));
+      writeFileSync(`${dir}/sw.js`, source);
     },
   };
 }

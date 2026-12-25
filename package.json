@@ -4,6 +4,7 @@
   "version": "0.2.0",
   "type": "module",
   "scripts": {
+    "icons": "node scripts/export-icons.mjs",
     "wasm": "zig build -Doptimize=fast",
     "dev": "npm run wasm && vite",
     "build": "npm run wasm && vite build",

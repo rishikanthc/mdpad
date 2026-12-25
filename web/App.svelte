@@ -6,6 +6,7 @@
   import { loadAssets, loadFace, type Mode } from './lib/assets';
   import * as store from './lib/store';
   import Contents from './components/Contents.svelte';
+  import PwaStatus from './components/PwaStatus.svelte';
   import TabDots from './components/TabDots.svelte';
   import TabSwitcher from './components/TabSwitcher.svelte';
   import welcome from './welcome.md?raw';
@@ -57,6 +58,8 @@
     const t = settings.theme;
     if (t) document.documentElement.dataset.theme = t;
     else delete document.documentElement.dataset.theme;
+    const icon = document.getElementById('app-icon') as HTMLLinkElement | null;
+    if (icon) icon.href = t === 'dark' ? './icon-dark.svg' : t === 'light' ? './icon-light.svg' : './icon.svg';
   });
 
   // ------------------------------------------------------------ the note
@@ -781,45 +784,45 @@
     <button class:on={pop === 'more'} title="More" aria-label="More" aria-haspopup="menu" aria-expanded={pop === 'more'} onclick={() => (pop = pop === 'more' ? '' : 'more')}>
       <svg class="i" viewBox="0 0 24 24"><circle cx="6" cy="12" r="1.2" /><circle cx="12" cy="12" r="1.2" /><circle cx="18" cy="12" r="1.2" /></svg>
     </button>
-    {#if pop === 'more'}
-      <div class="pop" role="menu">
-        <div class="mobile-actions">
-          <button role="menuitem" onclick={openImage}>Insert image</button>
-          <button role="menuitem" onclick={download}>Download Markdown</button>
-          <button role="menuitem" onclick={() => copy(false)}>Copy as Markdown</button>
-          <button role="menuitem" onclick={() => copy(true)}>Copy as plain text</button>
-          <button role="menuitem" onclick={clear}>Clear note</button>
-          <hr />
-        </div>
-        <div class="grp">Type</div>
-        <div class="seg" role="radiogroup" aria-label="Type">
-          {#each MODES as [m, label, family] (m)}
-            <button role="radio" aria-checked={settings.mode === m} class:on={settings.mode === m} onclick={() => setMode(m)}><span style:font-family={family}>Aa</span> {label}</button>
-          {/each}
-        </div>
-        <div class="grp">Spacing</div>
-        <div class="seg three" role="radiogroup" aria-label="Spacing">
-          {#each DENSITIES as [d, label, gap] (d)}
-            <button role="radio" aria-checked={settings.density === d} class:on={settings.density === d} title={label} onclick={() => setDensity(d)}>
-              <svg class="i lines" viewBox="0 0 16 16" aria-hidden="true">
-                {#each [0, 1, 2] as k (k)}<path d="M2 {8 + (k - 1) * gap}h{k === 2 ? 8 : 12}" />{/each}
-              </svg>
-              {label}
-            </button>
-          {/each}
-        </div>
-        <label class="row">Focus mode<input class="switch" type="checkbox" role="switch" checked={settings.focus} onchange={(e) => setFocus(e.currentTarget.checked)} /></label>
-        <label class="row">Typewriter scrolling<input class="switch" type="checkbox" role="switch" checked={settings.typewriter} onchange={(e) => setTypewriter(e.currentTarget.checked)} /></label>
-        <label class="row">Show all markup <kbd>Alt M</kbd><input class="switch" type="checkbox" role="switch" checked={settings.raw} onchange={(e) => setRaw(e.currentTarget.checked)} /></label>
-        <label class="row">Spellcheck<input class="switch" type="checkbox" role="switch" checked={settings.spellcheck} onchange={(e) => { settings.spellcheck = e.currentTarget.checked; surface.spellcheck = settings.spellcheck; }} /></label>
+    <div class="pop" role="menu" hidden={pop !== 'more'}>
+      <div class="mobile-actions">
+        <button role="menuitem" onclick={openImage}>Insert image</button>
+        <button role="menuitem" onclick={download}>Download Markdown</button>
+        <button role="menuitem" onclick={() => copy(false)}>Copy as Markdown</button>
+        <button role="menuitem" onclick={() => copy(true)}>Copy as plain text</button>
+        <button role="menuitem" onclick={clear}>Clear note</button>
         <hr />
-        <button role="menuitem" onclick={newTab} disabled={tabs.ids.length >= store.MAX_TABS}>New tab <kbd>Alt N</kbd></button>
-        <button role="menuitem" onclick={() => closeTab()} disabled={tabs.ids.length === 1}>Close tab <kbd>Alt W</kbd></button>
-        <hr />
-        <button role="menuitem" onclick={() => { pop = ''; toggleTheme(); }}>Toggle theme <kbd>Alt T</kbd></button>
-        <button role="menuitem" onclick={() => { pop = ''; help.showModal(); }}>Keyboard shortcuts</button>
       </div>
-    {/if}
+      <div class="grp">Type</div>
+      <div class="seg" role="radiogroup" aria-label="Type">
+        {#each MODES as [m, label, family] (m)}
+          <button role="radio" aria-checked={settings.mode === m} class:on={settings.mode === m} onclick={() => setMode(m)}><span style:font-family={family}>Aa</span> {label}</button>
+        {/each}
+      </div>
+      <div class="grp">Spacing</div>
+      <div class="seg three" role="radiogroup" aria-label="Spacing">
+        {#each DENSITIES as [d, label, gap] (d)}
+          <button role="radio" aria-checked={settings.density === d} class:on={settings.density === d} title={label} onclick={() => setDensity(d)}>
+            <svg class="i lines" viewBox="0 0 16 16" aria-hidden="true">
+              {#each [0, 1, 2] as k (k)}<path d="M2 {8 + (k - 1) * gap}h{k === 2 ? 8 : 12}" />{/each}
+            </svg>
+            {label}
+          </button>
+        {/each}
+      </div>
+      <label class="row">Focus mode<input class="switch" type="checkbox" role="switch" checked={settings.focus} onchange={(e) => setFocus(e.currentTarget.checked)} /></label>
+      <label class="row">Typewriter scrolling<input class="switch" type="checkbox" role="switch" checked={settings.typewriter} onchange={(e) => setTypewriter(e.currentTarget.checked)} /></label>
+      <label class="row">Show all markup <kbd>Alt M</kbd><input class="switch" type="checkbox" role="switch" checked={settings.raw} onchange={(e) => setRaw(e.currentTarget.checked)} /></label>
+      <label class="row">Spellcheck<input class="switch" type="checkbox" role="switch" checked={settings.spellcheck} onchange={(e) => { settings.spellcheck = e.currentTarget.checked; surface.spellcheck = settings.spellcheck; }} /></label>
+      <hr />
+      <button role="menuitem" onclick={newTab} disabled={tabs.ids.length >= store.MAX_TABS}>New tab <kbd>Alt N</kbd></button>
+      <button role="menuitem" onclick={() => closeTab()} disabled={tabs.ids.length === 1}>Close tab <kbd>Alt W</kbd></button>
+      <hr />
+      <button role="menuitem" onclick={() => { pop = ''; toggleTheme(); }}>Toggle theme <kbd>Alt T</kbd></button>
+      <button role="menuitem" onclick={() => { pop = ''; help.showModal(); }}>Keyboard shortcuts</button>
+      <hr />
+      <PwaStatus />
+    </div>
   </div>
 </nav>
 {#if pop}<button class="scrim" aria-label="Close" onclick={() => (pop = '')}></button>{/if}
@@ -836,7 +839,7 @@
 <div class="count" class:ready class:hush={typing} aria-live="off">{stats.words.toLocaleString()} {stats.words === 1 ? 'word' : 'words'} · {stats.chars.toLocaleString()} {stats.chars === 1 ? 'char' : 'chars'}</div>
 
 {#if error}
-  <div class="fatal">mdpad couldn't start: {error}</div>
+  <div class="fatal"><p>mdpad couldn't start: {error}</p><button onclick={() => location.reload()}>Try again</button></div>
 {/if}
 {#if toastMsg}<div class="toast" role="status">{toastMsg}</div>{/if}
 
@@ -944,6 +947,7 @@
   .switch:checked { background: var(--accent); }
   .switch:checked::after { transform: translateX(12px); }
   .switch:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .pop[hidden] { display: none; }
   .pop hr { border: 0; border-top: 1px solid var(--ui); margin: 4px 2px; }
   .scrim { position: absolute; inset: 0; z-index: 39; background: transparent; border: 0; cursor: default; }
 
@@ -960,6 +964,7 @@
     position: absolute; left: 50%; bottom: 28px; transform: translateX(-50%); z-index: 50;
     padding: 8px 14px; border-radius: 9px; background: var(--tx-strong); color: var(--bg); font-size: 13px; box-shadow: var(--shadow);
   }
+  .fatal button { margin-top: 12px; min-height: 44px; padding: 8px 18px; border: 1px solid var(--ui-2); border-radius: 8px; background: var(--bg-2); color: var(--tx); font: inherit; cursor: pointer; }
   .fatal { position: absolute; inset: 0; padding: 15vh 24px; background: var(--bg); color: var(--tx); font-size: 15px; z-index: 70; text-align: center; }
   dialog {
     border: 1px solid var(--ui); border-radius: 14px; background: var(--bg); color: var(--tx);

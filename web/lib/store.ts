@@ -96,23 +96,32 @@ export async function remove(id: string) {
 
 /** Keep an image; returns its URL for the note (`img:…`). */
 export async function putImage(b: Blob): Promise<string> {
+  const bytes = await b.arrayBuffer();
   let id: string;
   try {
-    const h = new Uint8Array(await crypto.subtle.digest('SHA-256', await b.arrayBuffer()));
+    const h = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
     id = Array.from(h.slice(0, 8), (x) => x.toString(16).padStart(2, '0')).join('');
   } catch {
     id = Date.now().toString(16) + Math.random().toString(16).slice(2, 10);
   }
   const key = 'img:' + id;
-  const s = await store('readwrite');
-  if (!(await req(s.count(key)))) await req(s.put(b, key));
+  const database = await db();
+  await new Promise<void>((resolve, reject) => {
+    const tx = database.transaction(STORE, 'readwrite');
+    // Store bytes rather than a file-backed Blob: WebKit can fail to persist
+    // a File after the chooser has released it. The hash still deduplicates it.
+    tx.objectStore(STORE).put({ bytes, type: b.type }, key);
+    tx.oncomplete = () => resolve();
+    tx.onabort = tx.onerror = () => reject(tx.error ?? new Error('Could not save image'));
+  });
   return key;
 }
 
 /** An image kept by `putImage`, by its id (the part after `img:`). */
 export async function getImage(id: string): Promise<Blob | null> {
   const v = await req((await store('readonly')).get('img:' + id));
-  return v instanceof Blob ? v : null;
+  if (v instanceof Blob) return v; // Images saved by earlier versions.
+  return v?.bytes instanceof ArrayBuffer ? new Blob([v.bytes], { type: v.type || 'application/octet-stream' }) : null;
 }
 
 export interface Settings {

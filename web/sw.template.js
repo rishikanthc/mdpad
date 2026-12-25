@@ -1,51 +1,81 @@
-// Offline support. The build fills in FILES (every emitted asset) and the
-// version. Hashed assets: cache first. The page: network first.
+// Every release is cached in full before it becomes available offline.
 const VERSION = '__VERSION__';
 const FILES = __FILES__;
-const CACHE = 'mdpad-' + VERSION;
+const ROOT = self.registration.scope;
+const PREFIX = 'mdpad:' + ROOT + ':';
+const CACHE = PREFIX + VERSION;
+const IMAGES = PREFIX + 'images';
+const urls = new Set(FILES.map((file) => new URL(file, ROOT).href));
+const home = new URL('index.html', ROOT).href;
 
-self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(['./', ...FILES])).then(() => self.skipWaiting()));
+self.addEventListener('install', (event) => {
+  event.waitUntil((async () => {
+    const cache = await caches.open(CACHE);
+    try {
+      // Bounded groups avoid hundreds of concurrent downloads on phones.
+      for (let i = 0; i < FILES.length; i += 16) {
+        await cache.addAll(FILES.slice(i, i + 16).map((file) => new Request(new URL(file, ROOT), { cache: 'reload' })));
+      }
+    } catch (error) {
+      await caches.delete(CACHE);
+      throw error;
+    }
+    // An update waits until all existing windows close. Never interrupt writing
+    // or replace the chunks underneath an older open editor.
+  })());
 });
 
-self.addEventListener('activate', (e) => {
-  e.waitUntil(
-    caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k.startsWith('mdpad-') && k !== CACHE).map((k) => caches.delete(k))))
-      .then(() => self.clients.claim()),
-  );
+self.addEventListener('activate', (event) => {
+  event.waitUntil((async () => {
+    await Promise.all((await caches.keys())
+      .filter((key) => key.startsWith(PREFIX) && key !== CACHE && key !== IMAGES)
+      .map((key) => caches.delete(key)));
+    await self.clients.claim();
+  })());
 });
 
-self.addEventListener('fetch', (e) => {
-  const req = e.request;
-  if (req.method !== 'GET') return;
-  const url = new URL(req.url);
-  const katex = url.hostname === 'cdn.jsdelivr.net' && url.pathname.includes('/katex@');
-  if (url.origin !== location.origin && !katex) return;
-  const page = req.mode === 'navigate';
-  if (!page) {
-    e.respondWith(
-      caches.match(req, { ignoreSearch: true }).then(
-        (hit) => hit || fetch(req).then((res) => {
-          if (res.ok && (katex || url.pathname.includes('/assets/'))) {
-            const copy = res.clone();
-            caches.open(CACHE).then((c) => c.put(req, copy));
-          }
-          return res;
-        }),
-      ),
-    );
+self.addEventListener('fetch', (event) => {
+  const request = event.request;
+  if (request.method !== 'GET') return;
+  const url = new URL(request.url);
+  if (request.mode === 'navigate' && url.origin === location.origin && url.href.startsWith(ROOT)) {
+    event.respondWith(caches.open(CACHE).then(async (cache) => (await cache.match(home)) || fetch(request)));
     return;
   }
-  e.respondWith(
-    fetch(req)
-      .then((res) => {
-        if (res.ok) {
-          const copy = res.clone();
-          caches.open(CACHE).then((c) => c.put('./', copy));
-        }
-        return res;
-      })
-      .catch(() => caches.open(CACHE).then((c) => c.match('./'))),
-  );
+  url.search = '';
+  if (urls.has(url.href)) {
+    event.respondWith(caches.open(CACHE).then(async (cache) => (await cache.match(url.href)) || fetch(request)));
+    return;
+  }
+  // Keep images linked from notes, including opaque cross-origin responses.
+  // They survive app updates, just like the notes that refer to them.
+  if (request.destination === 'image' && /^https?:$/.test(url.protocol)) {
+    const response = caches.open(IMAGES).then(async (cache) => {
+      const hit = await cache.match(request);
+      if (hit) return hit;
+      const fresh = await fetch(request);
+      if (fresh.ok || fresh.type === 'opaque') {
+        await cache.put(request, fresh.clone()).catch(() => {});
+      }
+      return fresh;
+    });
+    event.respondWith(response);
+  }
+});
+
+// Images may finish loading before the first worker takes control.
+self.addEventListener('message', (event) => {
+  if (event.data?.type !== 'KEEP_IMAGES' || !event.source?.url?.startsWith(ROOT)) return;
+  const images = Array.isArray(event.data.urls) ? event.data.urls.slice(0, 100) : [];
+  event.waitUntil((async () => {
+    const cache = await caches.open(IMAGES);
+    await Promise.allSettled(images.map(async (address) => {
+      const url = new URL(address, ROOT);
+      if (!/^https?:$/.test(url.protocol) || urls.has(url.href)) return;
+      const request = new Request(url, { mode: 'no-cors', credentials: 'omit' });
+      if (await cache.match(request)) return;
+      const response = await fetch(request);
+      if (response.ok || response.type === 'opaque') await cache.put(request, response);
+    }));
+  })());
 });
