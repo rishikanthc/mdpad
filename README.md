@@ -1,5 +1,7 @@
 # mdpad
 
+Open [mdpad.ink](https://mdpad.ink/).
+
 mdpad is a Markdown scratchpad that runs in your browser. Formatting appears
 as you type; move the caret into it to see and edit the markup. Notes and
 pasted images are saved in the browser using IndexedDB.
@@ -50,6 +52,12 @@ The output is in `dist/`. Serve that directory with any static web server;
 opening `index.html` directly from disk is not supported. URLs are relative,
 so the app can also live under a subdirectory. Deploy the whole directory,
 including `licenses/`.
+
+Pushes to `main` deploy independently to GitHub Pages at **mdpad.ink**.
+The workflow installs Node and Zig, checks types, builds the app, and runs
+parser and offline browser tests before publishing `dist/`. The custom
+domain is configured in the repository's Pages settings. The personal
+website links to the app and does not build it.
 
 ## Install and use offline
 
