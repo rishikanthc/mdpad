@@ -180,7 +180,7 @@
 
 * { box-sizing: border-box; }
 html, body { height: 100%; margin: 0; }
-html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; background: var(--bg); }
 /* A two-finger sideways swipe switches tabs: don't let it go back a page. */
 html, body { overscroll-behavior-x: none; }
 body {

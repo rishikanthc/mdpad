@@ -61,6 +61,10 @@
     const t = settings.theme;
     if (t) document.documentElement.dataset.theme = t;
     else delete document.documentElement.dataset.theme;
+    document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]').forEach(meta => {
+      const dark = t ? t === 'dark' : meta.media.includes('dark');
+      meta.content = dark ? '#100f0f' : '#fffcf0';
+    });
     const icon = document.getElementById('app-icon') as HTMLLinkElement | null;
     if (icon) icon.href = t === 'dark' ? './icon-dark.svg' : t === 'light' ? './icon-light.svg' : './icon.svg';
   });
@@ -901,7 +905,7 @@
 </div>
 
 <style>
-  .workspace { position: fixed; top: var(--viewport-top, 0px); left: 0; width: 100%; height: var(--viewport-height, 100dvh); isolation: isolate; }
+  .workspace { position: fixed; top: var(--viewport-top, 0px); left: 0; width: 100%; height: var(--viewport-height, 100dvh); isolation: isolate; background: var(--bg); }
   .scroll { position: absolute; inset: 0; overflow: auto; overscroll-behavior: contain; overscroll-behavior-x: none; opacity: 0; transition: opacity 0.35s ease; }
   .scroll.ready { opacity: 1; }
 

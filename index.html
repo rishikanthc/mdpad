@@ -7,7 +7,8 @@
   <meta name="description" content="A Markdown scratchpad with live formatting, local notes, and offline support. No account needed.">
   <link rel="canonical" href="https://mdpad.ink/">
   <meta name="theme-color" content="#fffcf0" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#282726" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#100f0f" media="(prefers-color-scheme: dark)">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="mdpad">
   <meta name="color-scheme" content="light dark">
   <link id="app-icon" rel="icon" href="./icon.svg" type="image/svg+xml">
@@ -26,6 +27,10 @@
       d.mode = /^(serif|literata|andada|newsreader)$/.test(m) ? 'serif' : 'sans';
       if (/^(compact|balanced|loose)$/.test(s.density)) d.density = s.density;
     } catch (e) {}
+    document.querySelectorAll('meta[name="theme-color"]').forEach(function (meta) {
+      var dark = d.theme ? d.theme === 'dark' : meta.media.indexOf('dark') !== -1;
+      meta.content = dark ? '#100f0f' : '#fffcf0';
+    });
     document.getElementById('app-icon').href = d.theme === 'dark' ? './icon-dark.svg' : d.theme === 'light' ? './icon-light.svg' : './icon.svg';
   </script>
 </head>
