@@ -35,6 +35,8 @@ jobs:
       - run: npx playwright-core install --with-deps chromium
       - name: Verify offline app
         run: node tests/offline.mjs
+      - name: Verify mobile contents and welcome diagram
+        run: node tests/mobile-contents.mjs
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v4
         with:

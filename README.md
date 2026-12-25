@@ -131,6 +131,7 @@ node tests/latency.mjs
 node tests/responsive.mjs # add webkit to use WebKit
 node tests/offline.mjs    # starts its own local servers; build first
 node tests/offline.mjs webkit
+node tests/mobile-contents.mjs # welcome diagram and short-note navigation
 ```
 
 The responsive checks cover phone, tablet, desktop, landscape, and reduced-height

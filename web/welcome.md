@@ -33,6 +33,16 @@ $$
 
 Footnotes work too.[^1] Headings are listed in the outline (`⌘ .`).
 
+## Diagrams
+
+Use a fenced `mermaid` block to draw a diagram. Click the diagram to edit its code, then move the caret outside the block to see it again.
+
+```mermaid
+flowchart LR
+    A[A thought] --> B[A few notes]
+    B --> C[A first draft]
+```
+
 ---
 
 [^1]: Like this one.

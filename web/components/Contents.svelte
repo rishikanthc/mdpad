@@ -10,7 +10,7 @@
   // The note's single top heading, if it opens the note, is its title and is
   // left out; the next level down are the sections, then subsections, and
   // anything deeper shows only in the list. Fewer than three entries: no
-  // contents (as papra's toc_min).
+  // desktop rail. An explicitly opened mobile drawer always stays visible.
   import { onMount } from 'svelte';
   import type { Heading } from '../lib/zmd';
 
@@ -44,7 +44,7 @@
     let hs = headings;
     if (!hs.length) return [];
     const min = Math.min(...hs.map((h) => h.level));
-    if (hs[0].level === min && hs.filter((h) => h.level === min).length === 1) hs = hs.slice(1);
+    if ((!narrow || hs.length > 1) && hs[0].level === min && hs.filter((h) => h.level === min).length === 1) hs = hs.slice(1);
     if (!hs.length) return [];
     const top = Math.min(...hs.map((h) => h.level));
     let tick = -1;
@@ -58,7 +58,7 @@
 
   /** The entry being read: the last whose heading has passed the top third of the window. */
   let cur = $state(-1);
-  const curTick = $derived(cur >= 0 ? entries[cur].tick : -1);
+  const curTick = $derived(entries[cur]?.tick ?? -1);
 
   let queued = false;
   function mark() {
@@ -92,7 +92,7 @@
   });
 </script>
 
-{#if entries.length >= MIN}
+{#if narrow || entries.length >= MIN}
   <nav class="contents" class:narrow class:hush aria-label="Contents">
     {#if !narrow}
       <div class="rail" aria-hidden="true">
@@ -111,6 +111,7 @@
     {/if}
     <div class="panel">
       <p class="label">Contents</p>
+      {#if !entries.length}<p class="empty">Add headings to see them here.</p>{/if}
       <ol>
         {#each entries as e, k (k)}
           <li class={e.kind}>
@@ -139,6 +140,7 @@
     text-transform: uppercase;
     color: var(--tx-2);
   }
+  .empty { color: var(--tx-2); font-size: 0.9rem; line-height: 1.5; }
   ol { margin: 0; padding: 0; list-style: none; border-left: 1px solid var(--ui-2); }
   li button {
     display: block;
