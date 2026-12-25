@@ -37,7 +37,7 @@
 }
 .ed ::selection { background: var(--sel); }
 /* While the mouse is down the caret hides: it shows once its markup is
-   revealed, where it ends up (editor.ts, onPointerUp). */
+   revealed, where it ends up (editor.ts, onPressEnd). */
 .ed.press { caret-color: transparent; }
 /* Light text on a dark page looks heavier: body text a little lighter there. */
 :root[data-theme='dark'] .ed { font-weight: var(--text-wght-dark, 380); }

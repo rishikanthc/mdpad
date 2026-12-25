@@ -20,6 +20,10 @@ try {
   await page.waitForFunction(async () => !!(await navigator.serviceWorker.ready).active, null, { timeout: 60000 });
   console.log('Offline cache ready');
   await page.reload(); await page.waitForSelector('.scroll.ready');
+  // Exercise both type modes regardless of the app's default.
+  await page.getByRole('button',{name:'More',exact:true}).click();
+  await page.getByRole('radio',{name:'Aa Serif',exact:true}).click();
+  await page.getByRole('button',{name:'More',exact:true}).click();
   await page.evaluate(text => {const ed=window.mdpad.ed;ed.apply(0,ed.value.length,text,[0,0]);document.activeElement?.blur();}, await readFile('web/welcome.md','utf8'));
   networkDown = true;
   if (!process.argv.includes('webkit')) await context.setOffline(true); console.log('Network disabled');

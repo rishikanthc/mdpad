@@ -19,7 +19,7 @@ export type Mode = 'serif' | 'sans';
  *  serif faces (Literata, Andada, Newsreader) map to serif, the rest to sans. */
 export function modeOf(v: unknown): Mode {
   if (v === 'serif' || v === 'sans') return v;
-  return v === 'onest' || v === 'inclusive' || v === 'linen' || v === 'meadow' ? 'sans' : 'serif';
+  return v === 'literata' || v === 'andada' || v === 'newsreader' ? 'serif' : 'sans';
 }
 
 interface Asset {

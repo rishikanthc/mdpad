@@ -105,15 +105,17 @@ export class Editor {
     root.addEventListener('click', this.onClick);
     root.addEventListener('focus', this.onFocus);
     root.addEventListener('blur', this.onBlur);
-    window.addEventListener('pointerup', this.onPointerUp, true);
-    window.addEventListener('pointercancel', this.onPointerUp, true);
+    // Touch compatibility mousedown runs AFTER pointerup. Pair it with
+    // mouseup, otherwise a tap leaves .press (and the hidden caret) stuck.
+    window.addEventListener('mouseup', this.onPressEnd, true);
+    window.addEventListener('pointercancel', this.onPressEnd, true);
     document.addEventListener('selectionchange', this.onSelectionChange);
   }
 
   destroy() {
     this.mo.disconnect();
-    window.removeEventListener('pointerup', this.onPointerUp, true);
-    window.removeEventListener('pointercancel', this.onPointerUp, true);
+    window.removeEventListener('mouseup', this.onPressEnd, true);
+    window.removeEventListener('pointercancel', this.onPressEnd, true);
     document.removeEventListener('selectionchange', this.onSelectionChange);
     cancelAnimationFrame(this.raf);
     if (this.slices) clearTimeout(this.slices.timer);
@@ -759,7 +761,7 @@ export class Editor {
     this.o.onSelect?.(s);
   }
 
-  private onPointerUp = () => {
+  private onPressEnd = () => {
     if (!this.pointerDown) return;
     this.pointerDown = false;
     const s = this.domSel();
@@ -1035,7 +1037,7 @@ export class Editor {
     if (e.button === 0) {
       this.pointerDown = true;
       // The caret lands in the layout before its markup is revealed (on
-      // pointerup), then moves with the text: hide it until then.
+      // mouseup), then moves with the text: hide it until then.
       this.root.classList.add('press');
     }
   };

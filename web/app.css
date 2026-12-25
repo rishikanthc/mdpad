@@ -124,7 +124,7 @@
 
    Text weights: a little lighter on a dark page, a little heavier on 1×
    screens (see editor.css). Andada Pro starts at 400, so it can't lighten. */
-:root, :root[data-mode='serif'] {
+:root[data-mode='serif'] {
   --text: 'Andada Pro', 'Iowan Old Style', Georgia, serif;
   --head: 'Onest', ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   --text-size: clamp(17px, calc(14.45px + 0.2316vw), 18.41px);
@@ -144,7 +144,7 @@
   --measure: 35.3em;
   --prose-nums: lining-nums proportional-nums;
 }
-:root[data-mode='sans'] {
+:root:not([data-mode]), :root[data-mode='sans'] {
   --text: 'Inclusive Sans', ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   --head: var(--text);
   --text-size: 17px;
@@ -167,14 +167,14 @@
 
 /* Spacing. Balanced is the default. */
 :root, :root[data-density='balanced'] { --text-lh: 1.62; --gap: 0.95; --head-space: 1; --li-space: 0.3em; }
-:root[data-mode='sans'], :root[data-mode='sans'][data-density='balanced'] { --text-lh: 1.7; --gap: 1.05; --head-space: 1; --li-space: 0.35em; }
+:root:not([data-mode]), :root[data-mode='sans'], :root[data-mode='sans'][data-density='balanced'] { --text-lh: 1.7; --gap: 1.05; --head-space: 1; --li-space: 0.35em; }
 :root[data-density='compact'] { --text-lh: 1.5; --gap: 0.7; --head-space: 0.6; --li-space: 0.12em; --prose-nums: oldstyle-nums proportional-nums; }
 :root[data-mode='sans'][data-density='compact'] { --text-lh: 1.52; --gap: 0.75; --head-space: 0.6; --li-space: 0.12em; --prose-nums: normal; }
 :root[data-density='loose'] { --text-lh: 1.82; --gap: 1.4; --head-space: 1.35; --li-space: 0.55em; }
 :root[data-mode='sans'][data-density='loose'] { --text-lh: 1.9; --gap: 1.5; --head-space: 1.35; --li-space: 0.6em; }
 /* On a phone: academic-digital's narrow-screen size, and less space. */
 @media (max-width: 40rem) {
-  :root, :root[data-mode='serif'] { --text-size: 17px; }
+  :root[data-mode='serif'] { --text-size: 17px; }
   :root[data-mode='serif'][data-density='balanced'] { --text-lh: 1.58; }
 }
 

@@ -37,6 +37,8 @@ jobs:
         run: node tests/offline.mjs
       - name: Verify mobile contents and welcome diagram
         run: node tests/mobile-contents.mjs
+      - name: Verify touch caret and default typography
+        run: node tests/mobile-caret.mjs
       - name: Verify offline PDF and EPUB export
         run: node tests/export.mjs
       - uses: actions/configure-pages@v5

@@ -16,14 +16,14 @@
   <script>
     // Theme, type mode and spacing before first paint.
     var d = document.documentElement.dataset;
-    d.mode = 'serif';
+    d.mode = 'sans';
     d.density = 'balanced';
     try {
       var s = JSON.parse(localStorage.getItem('mdpad:settings3') || '{}');
       if (s.theme) d.theme = s.theme;
       // Keep in step with modeOf() in web/lib/assets.ts.
       var m = s.mode || s.font;
-      d.mode = m === 'sans' || /^(onest|inclusive|linen|meadow)$/.test(m) ? 'sans' : 'serif';
+      d.mode = /^(serif|literata|andada|newsreader)$/.test(m) ? 'serif' : 'sans';
       if (/^(compact|balanced|loose)$/.test(s.density)) d.density = s.density;
     } catch (e) {}
     document.getElementById('app-icon').href = d.theme === 'dark' ? './icon-dark.svg' : d.theme === 'light' ? './icon-light.svg' : './icon.svg';

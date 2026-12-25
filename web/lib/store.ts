@@ -135,7 +135,7 @@ export interface Settings {
   theme: '' | 'light' | 'dark';
 }
 
-const DEFAULTS: Settings = { focus: false, typewriter: false, mode: 'serif', density: 'balanced', spellcheck: false, raw: false, outline: true, theme: '' };
+const DEFAULTS: Settings = { focus: false, typewriter: false, mode: 'sans', density: 'balanced', spellcheck: false, raw: false, outline: true, theme: '' };
 
 export function loadSettings(): Settings {
   try {
