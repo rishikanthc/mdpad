@@ -64,6 +64,8 @@ interface Exports {
   mdp_html(): number;
   mdp_html_of(p: number, n: number): number;
   mdp_stats(): void;
+  mdp_export_file(k: number, kn: number, p: number, n: number): number;
+  mdp_export(epub: number, p: number, n: number): number;
 }
 
 const enc = new TextEncoder();
@@ -118,6 +120,22 @@ export class Zmd {
     }
     const { written } = enc.encodeInto(str, this.mem.subarray(this.buf, this.buf + this.cap));
     return [this.buf, written];
+  }
+
+  exportFile(key: string, data: Uint8Array) {
+    const p = this.x.mdp_alloc(data.length);
+    if (!p) throw new Error('Not enough memory to export this document.');
+    try {
+      this.mem.set(data, p);
+      const [k, kn] = this.put(key);
+      this.ok(this.x.mdp_export_file(k, kn, p, data.length));
+    } finally { this.x.mdp_free(p, data.length); }
+  }
+
+  exportDocument(epub: boolean, style: string): Uint8Array {
+    const [p, n] = this.put(style);
+    if (this.x.mdp_export(Number(epub), p, n) !== 0) throw new Error('Could not export this document. Check its images and diagrams.');
+    return this.mem.slice(this.x.mdp_out_ptr(), this.x.mdp_out_ptr() + this.x.mdp_out_len());
   }
 
   setText(str: string): Change {

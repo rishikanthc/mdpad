@@ -64,7 +64,7 @@ website links to the app and does not build it.
 Open the app online once, then open **More** (⋯). Wait for **Ready offline**:
 this means the app, parser, fonts, math and diagram libraries have all been
 saved. You can then close and reopen it without a connection, write notes,
-add local images, change fonts, render math and diagrams, and download Markdown.
+add local images, change fonts, render math and diagrams, and export Markdown, PDF, and EPUB.
 Installing is optional; offline use also works in a regular browser tab.
 
 Use **Install mdpad** in More when your browser offers it. On iPhone or iPad,
@@ -153,3 +153,21 @@ layout draw on papra's HTML styles.
 See [third-party notices](THIRD_PARTY_NOTICES.md) for sources and license
 files. Production builds include these notices and a generated list of
 licenses for the JavaScript dependencies.
+
+## PDF and EPUB
+
+Choose **Download PDF** or **Download EPUB** in More. Exports use the current
+Serif or Sans setting and spacing, with a light reading layout. PDF uses
+zmd's Typst exporter and a local WebAssembly compiler; EPUB is reflowable
+and includes the fonts, though reading apps can override them.
+
+Both work offline after **Ready offline** appears. Pasted and uploaded images
+are included, along with rendered Mermaid diagrams and math. Linked images
+must be readable by the browser; a remote server may block downloads even
+when it allows the image to be displayed. If an image cannot be included,
+export stops with an explanation. Insert that image from your device to
+keep it available offline. Animated images export as a still frame, and
+large images are fitted to a maximum of 3200 pixels per side.
+
+Export runs from a snapshot, so you can keep writing while the file is
+prepared. Cancel stops the export without changing the note.

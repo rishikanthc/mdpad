@@ -28,6 +28,9 @@
   let outline = $state<Heading[]>([]);
   let pop = $state<'' | 'copy' | 'more' | 'image'>('');
   let toastMsg = $state('');
+  let exportStatus = $state('');
+  let exportError = $state('');
+  let exportController: AbortController | undefined;
   let error = $state('');
   let progress = $state(0);
   let ready = $state(false);
@@ -472,6 +475,23 @@
     toast(`Cleared · ${M} Z to undo`);
   }
 
+  async function exportDocument(format: 'pdf' | 'epub') {
+    if (exportStatus) return;
+    pop = '';
+    const text = ed.value;
+    const { mode, density } = settings;
+    exportError = '';
+    exportStatus = `Preparing ${format.toUpperCase()}…`;
+    exportController = new AbortController();
+    try {
+      const { exportNote } = await import('./lib/export');
+      await exportNote(format, text, mode, density, msg => exportStatus = msg, exportController.signal);
+      toast(`${format.toUpperCase()} downloaded`);
+    } catch (e) {
+      if ((e as Error).name !== 'AbortError') exportError = (e as Error).message;
+    } finally { exportStatus = ''; exportController = undefined; }
+  }
+
   function download() {
     pop = '';
     name = store.title(ed.value);
@@ -793,6 +813,10 @@
         <button role="menuitem" onclick={clear}>Clear note</button>
         <hr />
       </div>
+      <div class="grp">Export</div>
+      <button role="menuitem" disabled={!!exportStatus} onclick={() => exportDocument('pdf')}>Download PDF</button>
+      <button role="menuitem" disabled={!!exportStatus} onclick={() => exportDocument('epub')}>Download EPUB</button>
+      <hr />
       <div class="grp">Type</div>
       <div class="seg" role="radiogroup" aria-label="Type">
         {#each MODES as [m, label, family] (m)}
@@ -840,6 +864,12 @@
 
 {#if error}
   <div class="fatal"><p>mdpad couldn't start: {error}</p><button onclick={() => location.reload()}>Try again</button></div>
+{/if}
+{#if exportStatus || exportError}
+  <div class="export-notice" class:failed={!!exportError}>
+    <span role={exportError ? 'alert' : 'status'}>{exportError || exportStatus}</span>
+    <button onclick={() => { if (exportController) exportController.abort(); exportError = ''; }}>{exportError ? 'Dismiss' : 'Cancel'}</button>
+  </div>
 {/if}
 {#if toastMsg}<div class="toast" role="status">{toastMsg}</div>{/if}
 
@@ -960,6 +990,8 @@
   /* Focus mode, while typing. */
   .tools.hush, .count.hush { opacity: 0; transition: opacity 0.6s ease; }
 
+  .export-notice { position: fixed; z-index: 200; bottom: calc(24px + env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 24px; width: max-content; max-width: min(480px, calc(100vw - 32px)); padding: 14px 18px; border: 1px solid var(--ui); border-radius: 12px; background: var(--bg); color: var(--tx); box-shadow: 0 8px 32px #0001; font-size: 13px; line-height: 1.5; }
+  .export-notice button { appearance: none; background: transparent; border: 0; font: inherit; cursor: pointer; flex-shrink: 0; padding: 6px; color: var(--tx); text-decoration: underline; text-underline-offset: 3px; }
   .toast {
     position: absolute; left: 50%; bottom: 28px; transform: translateX(-50%); z-index: 50;
     padding: 8px 14px; border-radius: 9px; background: var(--tx-strong); color: var(--bg); font-size: 13px; box-shadow: var(--shadow);

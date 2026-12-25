@@ -51,3 +51,27 @@ additional third-party notices are copied from its installed package into
 Font OFLs, mdpad's license, this document, and the contents of `public/licenses/`
 are included alongside that generated file. Build-only tools retain their
 license files in their installed npm packages.
+
+## Document export
+
+PDF export uses zmd's Typst exporter and
+[typst.ts](https://github.com/Myriad-Dreamin/typst.ts) 0.7.0, including its
+WebAssembly compiler (Apache-2.0). The Apache license and Typst's additional
+notices are in `public/licenses/typst-ts-Apache-2.0.txt` and
+`public/licenses/typst-NOTICE.txt`.
+
+[MiTeX](https://github.com/mitex-rs/mitex) 0.2.4 supplies the local TeX-to-Typst
+converter and scope definitions. These files are in
+`public/export/mitex/`, with their Apache-2.0 license. mdpad calls the converter
+directly. `specs/latex/standard.typ` replaces the external xarrow import with
+native Typst arrows; no external Typst packages are downloaded during export.
+
+New Computer Modern Math, by Antonis Tsolomitis, is bundled from
+[typst-assets v0.13.1](https://github.com/typst/typst-assets/tree/v0.13.1).
+Its GUST Font License and referenced LPPL are in `public/export/`.
+The export TTFs are static instances of the app's WOFF2 fonts; their OFLs
+are alongside them in `public/export/fonts/`. EPUB downloads include the
+font licenses under `META-INF/licenses/`.
+
+EPUB packaging uses zmd and fflate (MIT). Its JavaScript license is included
+in the generated npm dependency notices.

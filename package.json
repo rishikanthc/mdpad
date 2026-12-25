@@ -24,6 +24,9 @@
     "vite": "^8.3.8"
   },
   "dependencies": {
+    "@myriaddreamin/typst-ts-web-compiler": "^0.7.0",
+    "@myriaddreamin/typst.ts": "^0.7.0",
+    "fflate": "^0.8.4",
     "katex": "^0.19.1",
     "mermaid": "^13.0.0"
   },

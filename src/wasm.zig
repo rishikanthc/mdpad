@@ -1356,3 +1356,17 @@ export fn mdp_stats() void {
     result.lines = 0;
     result.chars = chars;
 }
+
+export fn mdp_export_file(k: [*]const u8, kn: usize, p: [*]const u8, n: usize) i32 {
+    @import("export.zig").add(k[0..kn], p[0..n]) catch return -1;
+    return 0;
+}
+export fn mdp_export(epub: u32, p: [*]const u8, n: usize) i32 {
+    out.clearRetainingCapacity();
+    var arena = std.heap.ArenaAllocator.init(gpa);
+    defer arena.deinit();
+    var d = zmd.doc.resolve(arena.allocator(), src(), nodes(), .{ .parse = doc.?.opts }) catch return -1;
+    const bytes = @import("export.zig").render(arena.allocator(), &d, epub != 0, p[0..n]) catch return -1;
+    out.appendSlice(gpa, bytes) catch return -1;
+    return 0;
+}
