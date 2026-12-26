@@ -135,14 +135,14 @@ export interface Settings {
   theme: '' | 'light' | 'dark';
 }
 
-const DEFAULTS: Settings = { focus: false, typewriter: false, mode: 'sans', density: 'balanced', spellcheck: false, raw: false, outline: true, theme: '' };
+const DEFAULTS: Settings = { focus: false, typewriter: false, mode: 'sans', density: 'compact', spellcheck: false, raw: false, outline: true, theme: '' };
 
 export function loadSettings(): Settings {
   try {
     const { font, ...saved } = JSON.parse(localStorage.getItem('mdpad:settings3') || '{}');
     const s = { ...DEFAULTS, ...saved };
     s.mode = modeOf(saved.mode ?? font);
-    if (!DENSITIES.includes(s.density)) s.density = 'balanced';
+    if (!DENSITIES.includes(s.density)) s.density = 'compact';
     return s as Settings;
   } catch {
     return { ...DEFAULTS };

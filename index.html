@@ -32,7 +32,7 @@
     // Theme, type mode and spacing before first paint.
     var d = document.documentElement.dataset;
     d.mode = 'sans';
-    d.density = 'balanced';
+    d.density = 'compact';
     try {
       var s = JSON.parse(localStorage.getItem('mdpad:settings3') || '{}');
       if (s.theme) d.theme = s.theme;
