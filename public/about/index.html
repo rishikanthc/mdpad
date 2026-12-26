@@ -16,7 +16,7 @@
 <meta property="og:image" content="https://mdpad.ink/icon-512.png">
 <meta property="og:image:alt" content="mdpad's folded paper icon">
 <meta name="twitter:card" content="summary">
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "WebApplication", "@id": "https://mdpad.ink/#app", "name": "mdpad", "url": "https://mdpad.ink/", "description": "A free, open-source Markdown editor with local notes, offline editing, and Markdown, PDF, and EPUB export.", "applicationCategory": "ProductivityApplication", "operatingSystem": "Any operating system with a modern web browser", "browserRequirements": "Requires JavaScript and WebAssembly. Internet access is required for initial offline setup.", "isAccessibleForFree": true, "license": "https://github.com/rishikanthc/mdpad/blob/main/LICENSE", "sameAs": "https://github.com/rishikanthc/mdpad", "author": {"@type": "Person", "name": "Rishikanth Chandrasekaran", "url": "https://rishikanthc.com/"}, "featureList": ["Offline Markdown editing", "Local browser storage", "PDF and EPUB export", "Math and Mermaid diagrams", "Installable progressive web app"]}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "WebApplication", "@id": "https://mdpad.ink/#app", "name": "mdpad", "url": "https://mdpad.ink/", "description": "A free, open-source Markdown editor with local notes, offline editing, and Markdown, PDF, EPUB, DOCX, and LaTeX export.", "applicationCategory": "ProductivityApplication", "operatingSystem": "Any operating system with a modern web browser", "browserRequirements": "Requires JavaScript and WebAssembly. Internet access is required for initial offline setup.", "isAccessibleForFree": true, "license": "https://github.com/rishikanthc/mdpad/blob/main/LICENSE", "sameAs": "https://github.com/rishikanthc/mdpad", "author": {"@type": "Person", "name": "Rishikanth Chandrasekaran", "url": "https://rishikanthc.com/"}, "featureList": ["Offline Markdown editing", "Local browser storage", "PDF, EPUB, DOCX, and LaTeX export", "Math and Mermaid diagrams", "Installable progressive web app"]}</script>
 <style>
 :root {color-scheme:light dark;--bg:#fffcf0;--tx:#40352e;--muted:#6f6e69;--line:#e6e4d9;--link:#205ea6}
 @media(prefers-color-scheme:dark){:root{--bg:#100f0f;--tx:#adaaa1;--muted:#878580;--line:#282726;--link:#4385be}}
@@ -28,7 +28,7 @@
 <main>
 <h1>A Markdown editor that works offline.</h1>
 <p>mdpad is a free, open-source writing app that runs in your browser. Formatting appears as you type. Move the cursor into formatted text to edit its Markdown.</p>
-<p>Keep up to ten notes, add images, write math, and draw Mermaid diagrams. Export a document as Markdown, PDF, or EPUB. No account is required.</p>
+<p>Keep up to ten notes, add images, write math, and draw Mermaid diagrams. Export a document as Markdown, PDF, EPUB, DOCX, or a LaTeX project. No account is required.</p>
 <nav aria-label="On this page"><a href="#offline">Offline use</a><a href="#storage">Your notes</a><a href="#exports">Exports</a><a href="#install">Installation</a></nav>
 <section id="offline"><h2>Does mdpad work completely offline?</h2>
 <p>Yes, after the initial setup. Open mdpad with an internet connection, then open More (⋯) and wait for <strong>Ready offline</strong>. The app saves its parser, fonts, math and diagram libraries, and export tools on your device.</p>
@@ -36,9 +36,10 @@
 <section id="storage"><h2>Where are my notes stored?</h2>
 <p>Notes and pasted or uploaded images are stored in this browser on this device, using IndexedDB. There is no account or sync server. Notes do not automatically appear on another device or in another browser.</p>
 <p>Clearing site data or browser storage eviction can delete notes. Keep exports of work you need to preserve. Installing the app does not create a backup.</p></section>
-<section id="exports"><h2>Can I export Markdown to PDF or EPUB?</h2>
-<p>Yes. Open More (⋯) and choose <strong>Download PDF</strong> or <strong>Download EPUB</strong>. Both use your selected typography and spacing, and include available images, math, and Mermaid diagrams. PDF uses fixed pages; EPUB reflows to fit an e-reader or phone.</p>
-<p>Export runs on your device, including offline. An image must be stored locally or accessible to the app to be included. If an image cannot be included, mdpad reports the problem.</p>
+<section id="exports"><h2>Which export formats does mdpad support?</h2>
+<p>Open More (⋯) and choose <strong>Download PDF</strong> or <strong>Download EPUB</strong>. Both use your selected typography and spacing, and include available images, math, and Mermaid diagrams. PDF uses fixed pages; EPUB reflows to fit an e-reader or phone.</p>
+<p><strong>Download DOCX</strong> creates an editable Word document with embedded fonts, equations, tables, and images. Word-compatible readers may substitute fonts or paginate differently. <strong>Download LaTeX (.zip)</strong> bundles the source, fonts, images, and diagrams. Extract it and compile <code>main.tex</code> with XeLaTeX or LuaLaTeX using a separate TeX installation.</p>
+<p>All four exports run on your device, including offline. An image must be stored locally or accessible to the app to be included. If an image cannot be included, mdpad reports the problem.</p>
 <p>You can also download Markdown. Local images use <code>img:</code> links in that file; the Markdown download does not bundle the image files. Use PDF or EPUB when you need a self-contained reading copy.</p></section>
 <section id="install"><h2>How do I install mdpad?</h2>
 <p>On iPhone or iPad, open mdpad in Safari and choose <strong>Share → Add to Home Screen</strong>. On other supported browsers, use <strong>Install mdpad</strong> in More or the browser's install menu. Installation is optional: offline use also works in a regular browser tab.</p>

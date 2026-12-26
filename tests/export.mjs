@@ -30,10 +30,10 @@ try {
   async function download(format, name) {
     await page.getByRole('button', { name: 'More', exact: true }).click();
     const event = page.waitForEvent('download', { timeout: 120000 });
-    await page.getByRole('menuitem', { name: 'Download ' + format }).click(); console.log('Exporting',name,format);
+    await page.getByRole('menuitem', { name: 'Download ' + (format === 'LaTeX' ? 'LaTeX (.zip)' : format) }).click(); console.log('Exporting',name,format);
     const d = await Promise.race([event, page.locator('.export-notice.failed').waitFor({ state: 'visible', timeout: 120000 }).then(async () => { throw new Error(await page.locator('.export-notice').innerText()); })]);
     assert.equal(await d.failure(), null);
-    await d.saveAs(`${out}/${name}.${format.toLowerCase()}`);
+    await d.saveAs(`${out}/${name}.${format === 'LaTeX' ? 'zip' : format.toLowerCase()}`);
     await page.waitForSelector('.export-notice', { state: 'detached' });
     console.log(`PASS offline ${name} ${format}`);
   }
@@ -50,10 +50,36 @@ try {
     const ed=window.mdpad.ed;ed.apply(0,ed.value.length,text,[0,0]);document.activeElement?.blur();
   }, note);
   await download('PDF','mixed'); await download('EPUB','mixed');
+  await download('DOCX','mixed'); await download('LaTeX','mixed');
   await page.getByRole('button',{name:'More',exact:true}).click();
   await page.getByRole('radio',{name:'Aa Sans',exact:true}).click();
   await page.getByRole('button',{name:'More',exact:true}).click();
   await download('PDF','sans'); await download('EPUB','sans');
+  await download('DOCX','sans'); await download('LaTeX','sans');
+  for (const name of ['mixed', 'sans']) {
+    const docx = unzipSync(await readFile(`${out}/${name}.docx`));
+    const decode = b => new TextDecoder().decode(b);
+    const xml = decode(docx['word/document.xml']);
+    assert(xml.includes('oMath') && xml.includes('w:tbl') && xml.includes('w:drawing'));
+    assert(Object.keys(docx).some(p => p.endsWith('.odttf')));
+    assert(Object.keys(docx).some(p => p.endsWith('.png')));
+    assert(Object.keys(docx).some(p => p.endsWith('.svg')));
+    assert(Object.keys(docx).some(p => p.endsWith('-OFL.txt')));
+    assert(decode(docx['word/styles.xml']).includes(name === 'sans' ? 'Inclusive Sans' : 'Andada Pro'));
+    for (const [path, data] of Object.entries(docx)) if (path.endsWith('.xml') || path.endsWith('.rels')) {
+      const error = await page.evaluate(xml => new DOMParser().parseFromString(xml, 'application/xml').querySelector('parsererror')?.textContent, decode(data));
+      assert(!error, path + ': ' + error);
+    }
+    const latex = unzipSync(await readFile(`${out}/${name}.zip`));
+    const tex = decode(latex['main.tex']);
+    assert(tex.includes('\\begin{document}') && tex.includes('\\end{document}'));
+    assert(tex.includes('images/image-1.png') && tex.includes('images/diagram-1.png'));
+    assert(latex['images/image-1.png'] && latex['images/diagram-1.png']);
+    assert(Object.keys(latex).some(p => p.endsWith('.ttf')));
+    assert(Object.keys(latex).some(p => p.endsWith('-OFL.txt')));
+    assert(!tex.includes('img:export-test'));
+  }
+  console.log('PASS DOCX editable math, tables, images, embedded fonts; complete LaTeX projects');
   for (const name of ['welcome','mixed','sans']) {
     const pdf = await readFile(`${out}/${name}.pdf`);assert.equal(pdf.subarray(0,4).toString(),'%PDF');
     const zip = unzipSync(await readFile(`${out}/${name}.epub`));assert.equal(new TextDecoder().decode(zip.mimetype),'application/epub+zip');
@@ -68,16 +94,20 @@ try {
     }
   }
   await page.evaluate(()=>{const ed=window.mdpad.ed;ed.apply(0,ed.value.length,'# Missing image\n\n![Lost](img:missing)',[0,0]);});
-  await page.getByRole('button',{name:'More',exact:true}).click();await page.getByRole('menuitem',{name:'Download PDF'}).click();
-  await page.getByRole('alert').filter({hasText:'Could not include'}).waitFor();
-  await page.screenshot({path: `${out}/mobile-error.png`});
-  await page.getByRole('button', {name:'Dismiss',exact:true}).click();
+  for (const format of ['PDF', 'EPUB', 'DOCX', 'LaTeX (.zip)']) {
+    await page.getByRole('button',{name:'More',exact:true}).click();
+    await page.getByRole('menuitem',{name:'Download ' + format,exact:true}).click();
+    await page.getByRole('alert').filter({hasText:'Could not include'}).waitFor();
+    await page.getByRole('button', {name:'Dismiss',exact:true}).click();
+  }
   await page.evaluate(() => { const ed=window.mdpad.ed; ed.apply(0,ed.value.length,'# Cancel me\n\n'+Array(12).fill('```mermaid\nflowchart LR\nA --> B\n```').join('\n\n'),[0,0]); });
   let cancelledDownloads=0; page.on('download',()=>cancelledDownloads++);
-  await page.getByRole('button',{name:'More',exact:true}).click();
-  await page.getByRole('menuitem',{name:'Download PDF'}).click();
-  await page.getByRole('button',{name:'Cancel',exact:true}).click();
-  await page.waitForSelector('.export-notice',{state:'detached'});
+  for (const format of ['PDF', 'EPUB', 'DOCX', 'LaTeX (.zip)']) {
+    await page.getByRole('button',{name:'More',exact:true}).click();
+    await page.getByRole('menuitem',{name:'Download ' + format,exact:true}).click();
+    await page.getByRole('button',{name:'Cancel',exact:true}).click();
+    await page.waitForSelector('.export-notice',{state:'detached'});
+  }
   await page.waitForTimeout(300);
   assert.equal(cancelledDownloads,0);
   assert((await page.evaluate(()=>window.mdpad.ed.value)).startsWith('# Cancel me'));

@@ -65,7 +65,7 @@ interface Exports {
   mdp_html_of(p: number, n: number): number;
   mdp_stats(): void;
   mdp_export_file(k: number, kn: number, p: number, n: number): number;
-  mdp_export(epub: number, p: number, n: number): number;
+  mdp_export(format: number, p: number, n: number): number;
 }
 
 const enc = new TextEncoder();
@@ -132,9 +132,9 @@ export class Zmd {
     } finally { this.x.mdp_free(p, data.length); }
   }
 
-  exportDocument(epub: boolean, style: string): Uint8Array {
+  exportDocument(format: number, style: string): Uint8Array {
     const [p, n] = this.put(style);
-    if (this.x.mdp_export(Number(epub), p, n) !== 0) throw new Error('Could not export this document. Check its images and diagrams.');
+    if (this.x.mdp_export(format, p, n) !== 0) throw new Error('Could not export this document. Check its images and diagrams.');
     return this.mem.slice(this.x.mdp_out_ptr(), this.x.mdp_out_ptr() + this.x.mdp_out_len());
   }
 

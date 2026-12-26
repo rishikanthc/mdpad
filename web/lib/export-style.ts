@@ -50,3 +50,37 @@ a{color:#205ea6;}code,pre{font-family:"GeistMono",monospace;font-size:.85em;}pre
 img,svg{max-width:100%;height:auto;}figure{margin:1.5em 0;text-align:center;page-break-inside:avoid;}figcaption{font-size:.85em;color:#746b63;margin-top:.6em;}table{width:100%;border-collapse:collapse;font-size:.9em;margin:1.2em 0;}th,td{padding:.5em;border-bottom:1px solid #ded8ce;text-align:left;}tr{page-break-inside:avoid;}ul,ol{padding-left:1.5em;}li{margin-bottom:.35em;}.eq{text-align:center;margin:1.5em 0;}.callout{padding:1em;background:#f6f3ee;}.footnotes{font-size:.85em;border-top:1px solid #ded8ce;margin-top:2em;}.hl-k,.hl-t{color:#8b4965}.hl-s{color:#546c37}.hl-c{color:#81776d}.hl-n{color:#a24c24}
 `;
 }
+
+/** Portable source project: font files are bundled beside main.tex. */
+export function latexStyle(mode: Mode, density: Density) {
+  const body = mode === 'serif' ? 'AndadaPro' : 'InclusiveSans';
+  const head = mode === 'serif' ? 'Onest' : body;
+  return String.raw`
+\usepackage[a4paper,margin=24mm]{geometry}
+\usepackage{titlesec}
+\usepackage{setspace}
+\usepackage{adjustbox}
+\ifPDFTeX
+  \errmessage{Use XeLaTeX or LuaLaTeX to load the bundled mdpad fonts}
+\else
+  \setmainfont{${body}}[Path=fonts/,Extension=.ttf,UprightFont=*,BoldFont=*-Bold,ItalicFont=*-Italic,BoldItalicFont=*-BoldItalic]
+  \newfontfamily\mdpadheading{${head}}[Path=fonts/,Extension=.ttf,UprightFont=*,BoldFont=*-Bold]
+  \setmonofont{GeistMono}[Path=fonts/,Extension=.ttf,UprightFont=*,BoldFont=*-Bold,Scale=0.85]
+\fi
+\definecolor{mdpadink}{HTML}{40352E}
+\definecolor{mdpadheadingink}{HTML}{2D241F}
+\definecolor{mdpadlink}{HTML}{205EA6}
+\color{mdpadink}
+\hypersetup{colorlinks=true,urlcolor=mdpadlink,linkcolor=mdpadlink}
+\setstretch{${{ compact: 1.15, balanced: 1.3, loose: 1.5 }[density]}}
+\setlength{\parskip}{${{ compact: 6, balanced: 9, loose: 12 }[density]}pt plus 2pt}
+\setlength{\emergencystretch}{3em}
+\titleformat{\part}[hang]{\mdpadheading\bfseries\color{mdpadheadingink}\fontsize{23}{28}\selectfont}{}{0pt}{}
+\titleformat{\section}{\mdpadheading\bfseries\color{mdpadheadingink}\fontsize{16}{21}\selectfont}{}{0pt}{}
+\titleformat{\subsection}{\mdpadheading\bfseries\color{mdpadheadingink}\fontsize{12}{16}\selectfont}{}{0pt}{}
+\titlespacing*{\part}{0pt}{20pt}{10pt}
+\titlespacing*{\section}{0pt}{18pt}{8pt}
+\titlespacing*{\subsection}{0pt}{14pt}{6pt}
+\renewcommand{\zmdgraphic}[2][]{\begin{adjustbox}{max width=\linewidth,max totalheight=.72\textheight}\includegraphics[#1]{#2}\end{adjustbox}}
+`;
+}

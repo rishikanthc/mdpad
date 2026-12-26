@@ -170,14 +170,24 @@ See [third-party notices](THIRD_PARTY_NOTICES.md) for sources and license
 files. Production builds include these notices and a generated list of
 licenses for the JavaScript dependencies.
 
-## PDF and EPUB
+## PDF, EPUB, DOCX, and LaTeX
 
-Choose **Download PDF** or **Download EPUB** in More. Exports use the current
+Choose a format under **Export** in More. Exports use the current
 Serif or Sans setting and spacing, with a light reading layout. PDF uses
 zmd's Typst exporter and a local WebAssembly compiler; EPUB is reflowable
 and includes the fonts, though reading apps can override them.
 
-Both work offline after **Ready offline** appears. Pasted and uploaded images
+DOCX includes embedded fonts and editable Word headings, tables, equations,
+and footnotes. Word-compatible apps may substitute fonts or paginate differently.
+Mermaid diagrams include SVG artwork and a PNG fallback.
+
+**Download LaTeX (.zip)** creates a project containing `main.tex`, images,
+rendered diagrams, fonts, and their licenses. Extract the ZIP and compile
+`main.tex` with XeLaTeX or LuaLaTeX (twice for references). The README in the
+archive explains the setup. Creating the ZIP works offline; compiling it
+requires a separate TeX installation with the packages listed in the source.
+
+All four exports work offline after **Ready offline** appears. Pasted and uploaded images
 are included, along with rendered Mermaid diagrams and math. Linked images
 must be readable by the browser; a remote server may block downloads even
 when it allows the image to be displayed. If an image cannot be included,

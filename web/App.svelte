@@ -479,18 +479,18 @@
     toast(`Cleared · ${M} Z to undo`);
   }
 
-  async function exportDocument(format: 'pdf' | 'epub') {
+  async function exportDocument(format: 'pdf' | 'epub' | 'latex' | 'docx') {
     if (exportStatus) return;
     pop = '';
     const text = ed.value;
     const { mode, density } = settings;
     exportError = '';
-    exportStatus = `Preparing ${format.toUpperCase()}…`;
+    exportStatus = `Preparing ${format === 'latex' ? 'LaTeX' : format.toUpperCase()}…`;
     exportController = new AbortController();
     try {
       const { exportNote } = await import('./lib/export');
       await exportNote(format, text, mode, density, msg => exportStatus = msg, exportController.signal);
-      toast(`${format.toUpperCase()} downloaded`);
+      toast(`${format === 'latex' ? 'LaTeX' : format.toUpperCase()} downloaded`);
     } catch (e) {
       if ((e as Error).name !== 'AbortError') exportError = (e as Error).message;
     } finally { exportStatus = ''; exportController = undefined; }
@@ -820,6 +820,8 @@
       <div class="grp">Export</div>
       <button role="menuitem" disabled={!!exportStatus} onclick={() => exportDocument('pdf')}>Download PDF</button>
       <button role="menuitem" disabled={!!exportStatus} onclick={() => exportDocument('epub')}>Download EPUB</button>
+      <button role="menuitem" disabled={!!exportStatus} onclick={() => exportDocument('docx')}>Download DOCX</button>
+      <button role="menuitem" disabled={!!exportStatus} onclick={() => exportDocument('latex')}>Download LaTeX (.zip)</button>
       <hr />
       <div class="grp">Type</div>
       <div class="seg" role="radiogroup" aria-label="Type">
@@ -996,7 +998,8 @@
   /* Focus mode, while typing. */
   .tools.hush, .count.hush { opacity: 0; transition: opacity 0.6s ease; }
 
-  .export-notice { position: fixed; z-index: 200; bottom: calc(24px + env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 24px; width: max-content; max-width: min(480px, calc(100vw - 32px)); padding: 14px 18px; border: 1px solid var(--ui); border-radius: 12px; background: var(--bg); color: var(--tx); box-shadow: 0 8px 32px #0001; font-size: 13px; line-height: 1.5; }
+  .export-notice { position: fixed; z-index: 200; bottom: calc(24px + env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 24px; width: min(480px, calc(100vw - 32px)); padding: 14px 18px; border: 1px solid var(--ui); border-radius: 12px; background: var(--bg); color: var(--tx); box-shadow: 0 8px 32px #0001; font-size: 13px; line-height: 1.5; }
+  .export-notice > span { flex: 1; }
   .export-notice button { appearance: none; background: transparent; border: 0; font: inherit; cursor: pointer; flex-shrink: 0; padding: 6px; color: var(--tx); text-decoration: underline; text-underline-offset: 3px; }
   .toast {
     position: absolute; left: 50%; bottom: 28px; transform: translateX(-50%); z-index: 50;

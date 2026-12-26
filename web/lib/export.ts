@@ -2,10 +2,10 @@ import { loadZmd, OPT_ALL } from './zmd';
 import wasmUrl from '../../zig-out/bin/zmd.wasm?url';
 import { getImage, slug, title, type Density } from './store';
 import type { Mode } from './assets';
-import type { ExportJob } from './export.worker';
+import type { ExportJob, ExportFormat } from './export.worker';
 
 /** Prepare a snapshot: edits and tab switches never change an export in flight. */
-export async function exportNote(format: 'pdf' | 'epub', text: string, mode: Mode, density: Density, report: (message: string) => void, signal: AbortSignal) {
+export async function exportNote(format: ExportFormat, text: string, mode: Mode, density: Density, report: (message: string) => void, signal: AbortSignal) {
   const check = () => { if (signal.aborted) throw new DOMException('Export cancelled', 'AbortError'); };
   check();
   const z = await loadZmd(wasmUrl); z.init(OPT_ALL); z.setText(text);
@@ -89,13 +89,28 @@ export async function exportNote(format: 'pdf' | 'epub', text: string, mode: Mod
             node.removeAttribute('style');
             for (const [attr, value] of attrs) if (value) node.setAttribute(attr, value);
           }
-          files.push(['diagram:' + source, enc.encode(new XMLSerializer().serializeToString(svgRoot))]);
+          const serialized = new XMLSerializer().serializeToString(svgRoot);
+          files.push(['diagram:' + source, enc.encode(serialized)]);
+          if (format === 'latex' || format === 'docx') {
+            const url = URL.createObjectURL(new Blob([serialized], { type: 'image/svg+xml' }));
+            try {
+              const img = new Image(); img.src = url; await img.decode(); check();
+              const scale = Math.min(2, 3200 / Math.max(img.naturalWidth, img.naturalHeight));
+              const raster = document.createElement('canvas');
+              raster.width = Math.max(1, Math.round(img.naturalWidth * scale)); raster.height = Math.max(1, Math.round(img.naturalHeight * scale));
+              raster.getContext('2d')!.drawImage(img, 0, 0, raster.width, raster.height);
+              const png = await new Promise<Blob>((resolve, reject) => raster.toBlob(b => b ? resolve(b) : reject(new Error('Diagram conversion failed')), 'image/png'));
+              const data = new Uint8Array(await png.arrayBuffer());
+              const path = `images/diagram-${i + 1}.png`;
+              files.push([path, data], ['diagram-png:' + source, data], ['diagram-path:' + source, enc.encode(path)]);
+            } finally { URL.revokeObjectURL(url); }
+          }
         } finally { host.remove(); }
-      } catch { throw new Error(`Diagram ${i + 1} could not be drawn. Check its Mermaid syntax and export again.`); }
+      } catch { check(); throw new Error(`Diagram ${i + 1} could not be drawn. Check its Mermaid syntax and export again.`); }
       finally { document.getElementById('d' + id)?.remove(); }
     }
   }
-  check(); report(format === 'pdf' ? 'Preparing PDF…' : 'Preparing EPUB…');
+  check(); report(`Preparing ${format === 'latex' ? 'LaTeX' : format.toUpperCase()}…`);
   const result = await new Promise<Uint8Array>((resolve, reject) => {
     const worker = new Worker(new URL('./export.worker.ts', import.meta.url), { type: 'module' });
     const finish = (error?: Error, bytes?: Uint8Array) => { clearTimeout(timer); signal.removeEventListener('abort', abort); worker.terminate(); error ? reject(error) : resolve(bytes!); };
@@ -112,8 +127,8 @@ export async function exportNote(format: 'pdf' | 'epub', text: string, mode: Mod
     worker.postMessage(job);
   });
   check();
-  const url = URL.createObjectURL(new Blob([result as Uint8Array<ArrayBuffer>], { type: format === 'pdf' ? 'application/pdf' : 'application/epub+zip' }));
-  const link = document.createElement('a'); link.href = url; link.download = slug(title(text)) + '.' + format;
+  const url = URL.createObjectURL(new Blob([result as Uint8Array<ArrayBuffer>], { type: { pdf: 'application/pdf', epub: 'application/epub+zip', latex: 'application/zip', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' }[format] }));
+  const link = document.createElement('a'); link.href = url; link.download = slug(title(text)) + (format === 'latex' ? '-latex.zip' : '.' + format);
   document.body.append(link); link.click(); link.remove();
   setTimeout(() => URL.revokeObjectURL(url), 60000);
 }
