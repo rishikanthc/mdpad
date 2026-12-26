@@ -674,8 +674,16 @@
     } else if (e.key === 'Escape' && sw) {
       e.preventDefault();
       swEnd(true);
-    } else if (e.key === 'Escape') {
+    } else if (e.key === 'Escape' && !e.isComposing) {
       pop = '';
+      if (surface?.contains(document.activeElement)) {
+        e.preventDefault();
+        const selection = document.getSelection();
+        const editorSelection = selection && (surface.contains(selection.anchorNode) || surface.contains(selection.focusNode));
+        surface.blur();
+        if (editorSelection) selection.removeAllRanges();
+        typing = false;
+      }
     }
   }
 

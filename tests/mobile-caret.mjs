@@ -44,6 +44,18 @@ try {
     await page.evaluate(() => localStorage.setItem('mdpad:settings3', JSON.stringify({mode:'serif'})));
     await page.reload(); await page.waitForSelector('.scroll.ready');
     assert.equal(await page.evaluate(() => document.documentElement.dataset.mode), 'serif', 'saved Serif preference is retained');
+    for (const selected of [false, true]) {
+      await page.evaluate(selected => { const ed = window.mdpad.ed; ed.focus(); ed.select(0, selected ? ed.value.length : 0); }, selected);
+      const before = await page.evaluate(() => window.mdpad.ed.value);
+      await page.keyboard.press('Escape');
+      const dismissed = await page.locator('.ed').evaluate(root => ({ focused: document.activeElement === root, ranges: document.getSelection().rangeCount, active: !!root.querySelector('.chunk.on') }));
+      assert.deepEqual(dismissed, { focused: false, ranges: 0, active: false }, 'Escape clears caret, selection, and active markup');
+      assert.equal(await page.evaluate(() => window.mdpad.ed.value), before, 'Escape preserves the note');
+    }
+    await page.locator('.ed .ln').first().tap();
+    assert(await page.locator('.ed').evaluate(root => document.activeElement === root), 'tap resumes editing after Escape');
+    await page.locator('.ed').dispatchEvent('keydown', { key: 'Escape', isComposing: true });
+    assert(await page.locator('.ed').evaluate(root => document.activeElement === root), 'composition Escape does not blur the editor');
     await context.close();
     console.log(`PASS ${width}px: repeated taps, light/dark caret, insertion, mouse selection, cancellation`);
   }
