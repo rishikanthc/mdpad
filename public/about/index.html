@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>About mdpad — Offline Markdown editing, storage, and exports</title>
+<meta name="description" content="How mdpad works: write Markdown offline, save notes locally, export PDF and EPUB, and install the app on your phone or computer. No account or sync server.">
+<link rel="canonical" href="https://mdpad.ink/about/">
+<link rel="icon" href="../icon.svg" type="image/svg+xml">
+<meta name="theme-color" content="#fffcf0" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#100f0f" media="(prefers-color-scheme: dark)">
+<meta property="og:type" content="website">
+<meta property="og:title" content="About mdpad — Offline Markdown editor">
+<meta property="og:description" content="Offline use, local storage, installation, and PDF and EPUB exports explained.">
+<meta property="og:url" content="https://mdpad.ink/about/">
+<meta property="og:image" content="https://mdpad.ink/icon-512.png">
+<meta property="og:image:alt" content="mdpad's folded paper icon">
+<meta name="twitter:card" content="summary">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "WebApplication", "@id": "https://mdpad.ink/#app", "name": "mdpad", "url": "https://mdpad.ink/", "description": "A free, open-source Markdown editor with local notes, offline editing, and Markdown, PDF, and EPUB export.", "applicationCategory": "ProductivityApplication", "operatingSystem": "Any operating system with a modern web browser", "browserRequirements": "Requires JavaScript and WebAssembly. Internet access is required for initial offline setup.", "isAccessibleForFree": true, "license": "https://github.com/rishikanthc/mdpad/blob/main/LICENSE", "sameAs": "https://github.com/rishikanthc/mdpad", "author": {"@type": "Person", "name": "Rishikanth Chandrasekaran", "url": "https://rishikanthc.com/"}, "featureList": ["Offline Markdown editing", "Local browser storage", "PDF and EPUB export", "Math and Mermaid diagrams", "Installable progressive web app"]}</script>
+<style>
+:root {color-scheme:light dark;--bg:#fffcf0;--tx:#40352e;--muted:#6f6e69;--line:#e6e4d9;--link:#205ea6}
+@media(prefers-color-scheme:dark){:root{--bg:#100f0f;--tx:#adaaa1;--muted:#878580;--line:#282726;--link:#4385be}}
+*{box-sizing:border-box}html{background:var(--bg)}body{margin:0;color:var(--tx);font:17px/1.75 system-ui,-apple-system,sans-serif}main,header,footer{max-width:42rem;margin:auto;padding:24px max(24px,env(safe-area-inset-left))}header{display:flex;align-items:center;justify-content:space-between;gap:24px;padding-top:max(32px,env(safe-area-inset-top))}header img{vertical-align:middle;margin-right:8px}header a{color:var(--tx);text-decoration:none}h1{font-size:clamp(2rem,6vw,2.8rem);line-height:1.15;font-weight:600;letter-spacing:-.04em;margin:28px 0}h2{font-size:1.2rem;line-height:1.4;font-weight:600;margin:2.6rem 0 .6rem}p{margin:.7rem 0}a{color:var(--link);text-underline-offset:4px}a:focus-visible{outline:2px solid var(--link);outline-offset:5px}footer{border-top:1px solid var(--line);color:var(--muted);font-size:14px;padding-bottom:max(40px,env(safe-area-inset-bottom))}nav a{display:inline-block;margin:0 16px 12px 0}code{font-size:.9em}section{scroll-margin-top:24px}
+</style>
+</head>
+<body>
+<header><a href="../"><img src="../icon.svg" width="28" height="28" alt="">mdpad</a><a href="../">Open editor →</a></header>
+<main>
+<h1>A Markdown editor that works offline.</h1>
+<p>mdpad is a free, open-source writing app that runs in your browser. Formatting appears as you type. Move the cursor into formatted text to edit its Markdown.</p>
+<p>Keep up to ten notes, add images, write math, and draw Mermaid diagrams. Export a document as Markdown, PDF, or EPUB. No account is required.</p>
+<nav aria-label="On this page"><a href="#offline">Offline use</a><a href="#storage">Your notes</a><a href="#exports">Exports</a><a href="#install">Installation</a></nav>
+<section id="offline"><h2>Does mdpad work completely offline?</h2>
+<p>Yes, after the initial setup. Open mdpad with an internet connection, then open More (⋯) and wait for <strong>Ready offline</strong>. The app saves its parser, fonts, math and diagram libraries, and export tools on your device.</p>
+<p>You can then reopen the app, edit notes, add local images, render math and diagrams, and export PDF or EPUB without a connection. New images linked from other websites still need internet access; paste or upload images to keep them locally.</p></section>
+<section id="storage"><h2>Where are my notes stored?</h2>
+<p>Notes and pasted or uploaded images are stored in this browser on this device, using IndexedDB. There is no account or sync server. Notes do not automatically appear on another device or in another browser.</p>
+<p>Clearing site data or browser storage eviction can delete notes. Keep exports of work you need to preserve. Installing the app does not create a backup.</p></section>
+<section id="exports"><h2>Can I export Markdown to PDF or EPUB?</h2>
+<p>Yes. Open More (⋯) and choose <strong>Download PDF</strong> or <strong>Download EPUB</strong>. Both use your selected typography and spacing, and include available images, math, and Mermaid diagrams. PDF uses fixed pages; EPUB reflows to fit an e-reader or phone.</p>
+<p>Export runs on your device, including offline. An image must be stored locally or accessible to the app to be included. If an image cannot be included, mdpad reports the problem.</p>
+<p>You can also download Markdown. Local images use <code>img:</code> links in that file; the Markdown download does not bundle the image files. Use PDF or EPUB when you need a self-contained reading copy.</p></section>
+<section id="install"><h2>How do I install mdpad?</h2>
+<p>On iPhone or iPad, open mdpad in Safari and choose <strong>Share → Add to Home Screen</strong>. On other supported browsers, use <strong>Install mdpad</strong> in More or the browser's install menu. Installation is optional: offline use also works in a regular browser tab.</p>
+<p>Updates are saved in the background. Close all mdpad windows and reopen to use a downloaded update; the app does not reload while you are writing.</p></section>
+<section><h2>Is mdpad free and open source?</h2>
+<p>Yes. mdpad is made by <a href="https://rishikanthc.com/">Rishikanth Chandrasekaran</a> and released under the MIT license. You can <a href="https://github.com/rishikanthc/mdpad">read the source, run it yourself, or report an issue on GitHub</a>.</p></section>
+<p style="margin:3rem 0"><a href="../">Open mdpad →</a></p>
+</main>
+<footer>mdpad · <a href="https://github.com/rishikanthc/mdpad/blob/main/LICENSE">MIT license</a> · <a href="../licenses/README.md">Third-party notices</a></footer>
+</body>
+</html>

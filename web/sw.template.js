@@ -39,7 +39,13 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET') return;
   const url = new URL(request.url);
   if (request.mode === 'navigate' && url.origin === location.origin && url.href.startsWith(ROOT)) {
-    event.respondWith(caches.open(CACHE).then(async (cache) => (await cache.match(home)) || fetch(request)));
+    // Serve cached static pages as themselves, including directory index URLs.
+    const page = new URL(url.href);
+    page.search = '';
+    page.hash = '';
+    if (page.pathname.endsWith('/')) page.pathname += 'index.html';
+    const cachedPage = urls.has(page.href) ? page.href : home;
+    event.respondWith(caches.open(CACHE).then(async (cache) => (await cache.match(cachedPage)) || fetch(request)));
     return;
   }
   url.search = '';

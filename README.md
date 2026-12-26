@@ -59,6 +59,22 @@ parser and offline browser tests before publishing `dist/`. The custom
 domain is configured in the repository's Pages settings. The personal
 website links to the app and does not build it.
 
+## Public pages and search
+
+The editor's initial HTML contains a short description for visitors without
+JavaScript. The app replaces it when it starts. The public [guide](https://mdpad.ink/about/)
+explains offline use, storage, installation, and exports without requiring
+JavaScript. It is linked from More and works offline after setup.
+
+Search and sharing metadata live in `index.html` and `public/about/index.html`.
+Keep the guide's WebApplication structured data aligned with its visible text.
+Add public pages to `public/sitemap.xml`; never include users' local notes.
+`node tests/discovery.mjs` checks the built pages and offline navigation.
+
+After deploying, submit `https://mdpad.ink/sitemap.xml` in Google Search Console
+and Bing Webmaster Tools for the verified domain. Indexing and inclusion in
+AI answers depend on those services; metadata does not guarantee either.
+
 ## Install and use offline
 
 Open the app online once, then open **More** (⋯). Wait for **Ready offline**:

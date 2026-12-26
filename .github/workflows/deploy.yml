@@ -37,6 +37,8 @@ jobs:
       - run: npx playwright-core install --with-deps chromium
       - name: Verify offline app
         run: node tests/offline.mjs
+      - name: Verify public pages and offline navigation
+        run: node tests/discovery.mjs
       - name: Verify mobile contents and welcome diagram
         run: node tests/mobile-contents.mjs
       - name: Verify touch caret and default typography

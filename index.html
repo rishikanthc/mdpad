@@ -3,9 +3,23 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
-  <title>mdpad</title>
-  <meta name="description" content="A Markdown scratchpad with live formatting, local notes, and offline support. No account needed.">
+  <title>mdpad — Offline Markdown editor with PDF and EPUB export</title>
+  <meta name="description" content="Write Markdown offline in your browser. Save notes on your device and export PDF or EPUB with images, math, and diagrams. Free and open source; no account needed.">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="mdpad">
+  <meta property="og:title" content="mdpad — Offline Markdown editor">
+  <meta property="og:description" content="Write locally. Export Markdown, PDF, and EPUB. No account needed.">
+  <meta property="og:url" content="https://mdpad.ink/">
+  <meta property="og:image" content="https://mdpad.ink/icon-512.png">
+  <meta property="og:image:width" content="512">
+  <meta property="og:image:height" content="512">
+  <meta property="og:image:alt" content="mdpad's folded paper icon">
+  <meta name="twitter:card" content="summary">
+  <meta name="twitter:title" content="mdpad — Offline Markdown editor">
+  <meta name="twitter:description" content="Write locally. Export Markdown, PDF, and EPUB. No account needed.">
+  <meta name="twitter:image" content="https://mdpad.ink/icon-512.png">
   <link rel="canonical" href="https://mdpad.ink/">
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite","@id":"https://mdpad.ink/#website","url":"https://mdpad.ink/","name":"mdpad","description":"An offline Markdown editor with local notes and PDF and EPUB export.","inLanguage":"en"}</script>
   <meta name="theme-color" content="#fffcf0" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#100f0f" media="(prefers-color-scheme: dark)">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -35,7 +49,15 @@
   </script>
 </head>
 <body>
-  <div id="app"></div>
+  <div id="app">
+    <main style="max-width:40rem;margin:10vh auto;padding:24px;font:17px/1.7 system-ui,sans-serif">
+      <h1>mdpad — Offline Markdown editor</h1>
+      <p>mdpad is a free, open-source Markdown editor for your browser. Write with live formatting, keep notes on your device, and export Markdown, PDF, or EPUB.</p>
+      <p>After the first online setup, editing and exports work offline. There is no account or sync server.</p>
+      <p><a href="./about/">About mdpad: offline use, exports, and where notes are stored</a></p>
+      <noscript><p>The editor needs JavaScript. The guide above is available without it.</p></noscript>
+    </main>
+  </div>
   <script type="module" src="/web/main.ts"></script>
 </body>
 </html>

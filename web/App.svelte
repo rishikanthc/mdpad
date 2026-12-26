@@ -849,6 +849,7 @@
       <button role="menuitem" onclick={() => { pop = ''; toggleTheme(); }}>Toggle theme <kbd>Alt T</kbd></button>
       <button role="menuitem" onclick={() => { pop = ''; help.showModal(); }}>Keyboard shortcuts</button>
       <hr />
+      <a role="menuitem" href="./about/" target="_blank" rel="noopener">About mdpad <span aria-hidden="true">↗</span></a>
       <PwaStatus />
     </div>
   </div>
@@ -936,11 +937,12 @@
     position: absolute; right: 0; top: 38px; z-index: 45; min-width: 252px; max-height: calc(var(--viewport-height, 100dvh) - 80px - env(safe-area-inset-top)); overflow-y: auto; overscroll-behavior: contain; padding: 5px;
     background: var(--bg); border: 1px solid var(--ui); border-radius: 10px; box-shadow: var(--shadow);
   }
-  .pop button, .pop label {
+  .pop button, .pop label, .pop a {
     display: flex; align-items: center; gap: 9px; width: 100%; height: 32px; padding: 0 9px; border: 0; border-radius: 6px;
     background: transparent; text-align: left; cursor: pointer; font-size: 13px; color: var(--tx); white-space: nowrap;
   }
-  .pop button:hover, .pop label:hover { background: var(--bg-2); }
+  .pop a { text-decoration: none; }
+  .pop button:hover, .pop label:hover, .pop a:hover { background: var(--bg-2); }
   .pop button:disabled { color: var(--tx-3); cursor: default; background: transparent; }
   .pop kbd { margin-left: auto; }
   .pop.image { width: 340px; }
@@ -1020,7 +1022,7 @@
     .tools > button, .anchor > button { width: 44px; height: 44px; color: var(--tx-2); }
     .tools.hush { opacity: 1; }
     .tools:hover, .tools:focus-within { box-shadow: none; }
-    .pop button, .pop label { min-height: 44px; height: auto; padding-block: 8px; white-space: normal; }
+    .pop button, .pop label, .pop a { min-height: 44px; height: auto; padding-block: 8px; white-space: normal; }
     .pop .seg button { min-height: 44px; }
     .pop.image input, .pop.image .go { height: 44px; }
     .pop.image kbd { display: none; }
