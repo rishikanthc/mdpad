@@ -813,6 +813,17 @@ export class Editor {
   private onBeforeInput = (e: InputEvent) => {
     const t = e.inputType;
     if (this.composing || e.isComposing || t === 'insertCompositionText' || t === 'deleteCompositionText' || t === 'insertFromComposition') return;
+    // Some mobile keyboard/autocorrection edits cannot be cancelled. Leave
+    // their DOM and target range alone: the browser still owns this edit.
+    // Applying it here as well moves the caret and can duplicate newlines
+    // (or insert a correction at a stale caret). The mutation observer will
+    // reconcile the completed native edit into text/history exactly once.
+    if (!e.cancelable) return;
+    const replacement = t === 'insertReplacementText' ? this.rangeOf(e) : null;
+    // Autocorrection can target a word away from the selection. If the
+    // keyboard omits that range, let its native edit tell us what changed
+    // rather than guessing that it belongs at the current caret.
+    if (t === 'insertReplacementText' && !replacement) return;
     e.preventDefault();
     const [a, b] = this.current();
     const text = this.text;
@@ -820,7 +831,7 @@ export class Editor {
       case 'insertText':
       case 'insertReplacementText': {
         const data = e.data ?? e.dataTransfer?.getData('text/plain') ?? '';
-        const r = t === 'insertReplacementText' ? (this.rangeOf(e) ?? [a, b]) : [a, b];
+        const r = replacement ?? [a, b];
         if (data || r[0] !== r[1]) this.replace(r[0], r[1], data, t === 'insertText' && data.length === 1 ? 'type' : 'other');
         break;
       }

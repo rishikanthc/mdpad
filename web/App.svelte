@@ -5,7 +5,9 @@
   import { History } from './lib/editor/history';
   import { loadAssets, loadFace, type Mode } from './lib/assets';
   import * as store from './lib/store';
+  import { canShareFile, downloadFile } from './lib/file-delivery';
   import Contents from './components/Contents.svelte';
+  import Dictation from './components/Dictation.svelte';
   import PwaStatus from './components/PwaStatus.svelte';
   import TabDots from './components/TabDots.svelte';
   import TabSwitcher from './components/TabSwitcher.svelte';
@@ -30,10 +32,26 @@
   let toastMsg = $state('');
   let exportStatus = $state('');
   let exportError = $state('');
+  let exportFile = $state<File>();
+  let sharing = $state(false);
   let exportController: AbortController | undefined;
   let error = $state('');
   let progress = $state(0);
   let ready = $state(false);
+  let updateState = $state({ message: '', ready: false });
+  let applyUpdate = $state<() => void>(() => {});
+  async function prepareReload() {
+    if (!ready || busy || switching || previewing || dictating || !dictation?.canReload() || exportStatus || sharing || exportFile || pop === 'image' || keepingImages) return false;
+    const id = tabs.active;
+    const text = ed.value;
+    // Flush actual edits, including an autosave already in flight. Do not write
+    // an unchanged snapshot over newer data from another open window.
+    await save();
+    await store.flushWrites();
+    if (tabsSaveFailed) await saveTabs();
+    if (dirty || tabsSaveFailed) throw new Error('Notes have not been saved');
+    return id === tabs.active && text === ed.value && !switching && !dictating && !exportStatus && !sharing;
+  }
   /** Downloading something: the progress bar shows. */
   let busy = $state(true);
   /** Focus mode: the chrome fades while typing, until the mouse moves. */
@@ -48,6 +66,30 @@
   let help: HTMLDialogElement;
   let z: Zmd;
   let ed: Editor;
+  let dictation = $state<Dictation>();
+  let dictating = $state(false);
+  let dictationTarget: { id: string; text: string; selection: [number, number] } | undefined;
+  function captureDictation() {
+    dictationTarget = { id: tabs.active, text: ed.value, selection: [...ed.selection] };
+  }
+  function insertDictation(text: string, force: boolean) {
+    if (!ready || switching || previewing) return false;
+    const target = dictationTarget;
+    const selection = ed.selection;
+    if (!force && (!target || target.id !== tabs.active || target.text !== ed.value || target.selection.some((v, i) => v !== selection[i]))) return false;
+    const [a, b] = [...(force ? selection : target!.selection)].sort((x, y) => x - y);
+    // Respect surrounding prose without joining words or adding redundant spaces.
+    const before = a > 0 && /[\p{L}\p{N}.,;:!?)]/u.test(ed.value[a - 1]) ? ' ' : '';
+    const after = b < ed.value.length && /[\p{L}\p{N}]/u.test(ed.value[b]) ? ' ' : '';
+    ed.apply(a, b - a, before + text + after);
+    ed.focus();
+    return true;
+  }
+  function openDictation() {
+    if (!ready || switching || previewing) return;
+    pop = ''; typing = false;
+    void dictation?.toggle();
+  }
   let dirty = false;
   let name = '';
   let tabs = $state<store.Tabs>(store.firstTab());
@@ -112,8 +154,12 @@
 
   // ------------------------------------------------------------ tabs
 
+  let tabsSaveFailed = false;
   function saveTabs() {
-    store.saveTabs(tabs).catch((e) => toast('Could not save tabs: ' + (e as Error).message));
+    return store.saveTabs(tabs).then(() => { tabsSaveFailed = false; }).catch((e) => {
+      tabsSaveFailed = true;
+      toast('Could not save tabs: ' + (e as Error).message);
+    });
   }
 
   let switching = false;
@@ -480,7 +526,8 @@
   }
 
   async function exportDocument(format: 'pdf' | 'epub' | 'latex' | 'docx') {
-    if (exportStatus) return;
+    if (exportStatus || sharing) return;
+    exportFile = undefined;
     pop = '';
     const text = ed.value;
     const { mode, density } = settings;
@@ -489,17 +536,48 @@
     exportController = new AbortController();
     try {
       const { exportNote } = await import('./lib/export');
-      await exportNote(format, text, mode, density, msg => exportStatus = msg, exportController.signal);
-      toast(`${format === 'latex' ? 'LaTeX' : format.toUpperCase()} downloaded`);
+      offerExport(await exportNote(format, text, mode, density, msg => exportStatus = msg, exportController.signal));
     } catch (e) {
       if ((e as Error).name !== 'AbortError') exportError = (e as Error).message;
     } finally { exportStatus = ''; exportController = undefined; }
   }
 
+  function offerExport(file: File) {
+    exportError = '';
+    if (canShareFile(file)) exportFile = file;
+    else { downloadFile(file); toast('Download started'); }
+  }
+
+  // Keep file generation separate from delivery. Native sharing must start
+  // directly in a fresh click, even when preparing the export took minutes.
+  async function shareExport() {
+    if (!exportFile || sharing) return;
+    sharing = true;
+    exportError = '';
+    try {
+      await navigator.share({ files: [exportFile] });
+      exportFile = undefined;
+      toast('File handed to share sheet');
+    } catch (e) {
+      // Cancelling the sheet keeps the prepared file available for another try.
+      if ((e as Error).name !== 'AbortError') exportError = 'Could not share this file. Try again or choose Download.';
+    } finally { sharing = false; }
+  }
+
+  function downloadExport() {
+    if (!exportFile || sharing) return;
+    downloadFile(exportFile);
+    exportFile = undefined;
+    exportError = '';
+    toast('Download started');
+  }
+
   function download() {
+    if (exportStatus || sharing) return;
     pop = '';
     name = store.title(ed.value);
-    store.download(store.slug(name) + '.md', ed.value);
+    exportFile = undefined;
+    offerExport(new File([ed.value], store.slug(name) + '.md', { type: 'text/markdown' }));
   }
 
   // ------------------------------------------------------------ images
@@ -514,13 +592,15 @@
     return b ? URL.createObjectURL(b) : null;
   }
 
+  let keepingImages = 0;
   async function keepImages(files: File[]): Promise<string[]> {
+    keepingImages++;
     try {
       return await Promise.all(files.map((f) => store.putImage(f)));
     } catch (e) {
       toast('Could not keep the image: ' + (e as Error).message);
       throw e;
-    }
+    } finally { keepingImages--; }
   }
 
   function openImage() {
@@ -775,7 +855,11 @@
   <TabDots ids={tabs.ids} active={sw ? tabs.ids[sw.index] : tabs.active} names={tabs.names} max={store.MAX_TABS} hush={typing && !pop} onpick={switchTo} onnew={newTab} onclose={closeTab} />
 {/if}
 
-<nav class="tools" class:ready class:hush={typing && !pop} aria-label="Tools">
+{#if ready}
+  <Dictation bind:this={dictation} capture={captureDictation} insert={insertDictation} focus={() => ed?.focus(false)} onactive={(active) => { dictating = active; if (active) typing = false; }} />
+{/if}
+
+<nav class="tools" class:ready class:hush={typing && !pop && !dictating} aria-label="Tools">
   <button class:on={showContents} title="Contents ({M} .)" aria-label="Contents" aria-pressed={showContents} onclick={toggleOutline}>
     <svg class="i" viewBox="0 0 24 24"><path d="M4 6h16M4 12h10M4 18h13" /></svg>
   </button>
@@ -812,6 +896,9 @@
   <button class="secondary" title="Clear note" aria-label="Clear note" onclick={clear}>
     <svg class="i" viewBox="0 0 24 24"><path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12" /></svg>
   </button>
+  <button class:on={dictating} title="Dictation (Alt R)" aria-label="Dictation" aria-pressed={dictating} onclick={openDictation}>
+    <svg class="i" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="12" rx="3" /><path d="M6 10v2a6 6 0 0 0 12 0v-2M12 18v3M9 21h6" /></svg>
+  </button>
   <div class="anchor">
     <button class:on={pop === 'more'} title="More" aria-label="More" aria-haspopup="menu" aria-expanded={pop === 'more'} onclick={() => (pop = pop === 'more' ? '' : 'more')}>
       <svg class="i" viewBox="0 0 24 24"><circle cx="6" cy="12" r="1.2" /><circle cx="12" cy="12" r="1.2" /><circle cx="18" cy="12" r="1.2" /></svg>
@@ -826,10 +913,10 @@
         <hr />
       </div>
       <div class="grp">Export</div>
-      <button role="menuitem" disabled={!!exportStatus} onclick={() => exportDocument('pdf')}>Download PDF</button>
-      <button role="menuitem" disabled={!!exportStatus} onclick={() => exportDocument('epub')}>Download EPUB</button>
-      <button role="menuitem" disabled={!!exportStatus} onclick={() => exportDocument('docx')}>Download DOCX</button>
-      <button role="menuitem" disabled={!!exportStatus} onclick={() => exportDocument('latex')}>Download LaTeX (.zip)</button>
+      <button role="menuitem" disabled={!!exportStatus || sharing} onclick={() => exportDocument('pdf')}>Download PDF</button>
+      <button role="menuitem" disabled={!!exportStatus || sharing} onclick={() => exportDocument('epub')}>Download EPUB</button>
+      <button role="menuitem" disabled={!!exportStatus || sharing} onclick={() => exportDocument('docx')}>Download DOCX</button>
+      <button role="menuitem" disabled={!!exportStatus || sharing} onclick={() => exportDocument('latex')}>Download LaTeX (.zip)</button>
       <hr />
       <div class="grp">Type</div>
       <div class="seg" role="radiogroup" aria-label="Type">
@@ -860,7 +947,7 @@
       <button role="menuitem" onclick={() => { pop = ''; help.showModal(); }}>Keyboard shortcuts</button>
       <hr />
       <a role="menuitem" href="./about/" target="_blank" rel="noopener">About mdpad <span aria-hidden="true">↗</span></a>
-      <PwaStatus />
+      <PwaStatus {prepareReload} bind:updateState bind:applyUpdate />
     </div>
   </div>
 </nav>
@@ -880,10 +967,27 @@
 {#if error}
   <div class="fatal"><p>mdpad couldn't start: {error}</p><button onclick={() => location.reload()}>Try again</button></div>
 {/if}
-{#if exportStatus || exportError}
+{#if exportStatus || exportError || exportFile}
   <div class="export-notice" class:failed={!!exportError}>
-    <span role={exportError ? 'alert' : 'status'}>{exportError || exportStatus}</span>
-    <button onclick={() => { if (exportController) exportController.abort(); exportError = ''; }}>{exportError ? 'Dismiss' : 'Cancel'}</button>
+    <div class="export-message" role={exportError ? 'alert' : 'status'}>
+      {#if exportStatus || sharing}<span class="export-spinner" aria-hidden="true"></span>{/if}
+      <span>{exportError || (sharing ? 'Choose a destination in the share sheet…' : exportStatus || 'Ready to save')}
+        {#if exportFile}<small>{exportFile.name}</small>{/if}
+      </span>
+    </div>
+    <div class="export-actions">
+      {#if exportFile}
+        <button class="share-file" disabled={sharing} onclick={shareExport}>Save or share…</button>
+        <button disabled={sharing} onclick={downloadExport}>Download</button>
+      {/if}
+      <button disabled={sharing} onclick={() => { exportController?.abort(); exportError = ''; exportFile = undefined; }}>{exportStatus ? 'Cancel' : 'Dismiss'}</button>
+    </div>
+  </div>
+{/if}
+{#if updateState.message}
+  <div class="update-notice">
+    <span role="status">{updateState.message}</span>
+    {#if updateState.ready}<button onclick={applyUpdate}>Update now</button>{/if}
   </div>
 {/if}
 {#if toastMsg}<div class="toast" role="status">{toastMsg}</div>{/if}
@@ -901,6 +1005,7 @@
       <tr><td><kbd>{M} click</kbd></td><td>Open link</td></tr>
       <tr><td><kbd>{M} .</kbd></td><td>Contents</td></tr>
       <tr><td><kbd>Alt M</kbd></td><td>Show all markup</td></tr>
+      <tr><td><kbd>Alt R</kbd></td><td>Start / stop dictation (opt-in)</td></tr>
       <tr><td><kbd>Alt I</kbd></td><td>Insert image (or drop, paste one)</td></tr>
       <tr><td><kbd>{M} S</kbd> <kbd>{M} ⇧ S</kbd></td><td>Save now, download .md</td></tr>
       <tr><td><kbd>Alt 1</kbd>…<kbd>9</kbd> <kbd>0</kbd></td><td>Go to tab 1…9, 10</td></tr>
@@ -1006,8 +1111,20 @@
   /* Focus mode, while typing. */
   .tools.hush, .count.hush { opacity: 0; transition: opacity 0.6s ease; }
 
+  .update-notice { position: fixed; z-index: 210; top: calc(62px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); width: min(440px, calc(100vw - 32px)); display: flex; align-items: center; gap: 12px; padding: 12px 16px; border: 1px solid var(--ui); border-radius: 12px; background: var(--bg); color: var(--tx); box-shadow: 0 8px 32px #0001; font-size: 13px; }
+  .update-notice span { flex: 1; }
+  .update-notice button { flex-shrink: 0; font: inherit; border: 0; border-radius: 6px; padding: 8px 12px; min-height: 44px; background: var(--ui); color: var(--tx); cursor: pointer; }
   .export-notice { position: fixed; z-index: 200; bottom: calc(24px + env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 24px; width: min(480px, calc(100vw - 32px)); padding: 14px 18px; border: 1px solid var(--ui); border-radius: 12px; background: var(--bg); color: var(--tx); box-shadow: 0 8px 32px #0001; font-size: 13px; line-height: 1.5; }
-  .export-notice > span { flex: 1; }
+  .export-notice { flex-wrap: wrap; gap: 12px; }
+  .export-message { display: flex; align-items: center; gap: 10px; flex: 1 1 200px; min-width: 0; overflow-wrap: anywhere; }
+  .export-message small { display: block; color: var(--tx-2); font-size: 12px; }
+  .export-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+  .export-spinner { width: 14px; height: 14px; flex-shrink: 0; border: 2px solid var(--ui); border-top-color: var(--tx); border-radius: 50%; animation: export-spin 1s linear infinite; }
+  @keyframes export-spin { to { transform: rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) { .export-spinner { animation: none; } }
+  .export-notice button.share-file { background: var(--ui); border-radius: 6px; padding: 8px 12px; text-decoration: none; }
+  .export-notice button:disabled { opacity: .5; cursor: default; }
+  .export-notice button:focus-visible { outline: 2px solid var(--tx); outline-offset: 3px; }
   .export-notice button { appearance: none; background: transparent; border: 0; font: inherit; cursor: pointer; flex-shrink: 0; padding: 6px; color: var(--tx); text-decoration: underline; text-underline-offset: 3px; }
   .toast {
     position: absolute; left: 50%; bottom: 28px; transform: translateX(-50%); z-index: 50;

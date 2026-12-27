@@ -7,6 +7,19 @@ const CACHE = PREFIX + VERSION;
 const IMAGES = PREFIX + 'images';
 const urls = new Set(FILES.map((file) => new URL(file, ROOT).href));
 const home = new URL('index.html', ROOT).href;
+// Unknown/legacy windows keep their caches until they close. Never remove
+// chunks that a suspended editor may still lazy-load.
+const clientVersions = new Map();
+let obsoleteCaches = [];
+async function windows() {
+  return (await self.clients.matchAll({ type: 'window', includeUncontrolled: true })).filter(client => client.url.startsWith(ROOT));
+}
+async function cleanReleases() {
+  const clients = await windows();
+  if (clients.some(client => !clientVersions.has(client.id))) return;
+  const keep = new Set([CACHE, IMAGES, ...clients.map(client => PREFIX + clientVersions.get(client.id))]);
+  await Promise.all(obsoleteCaches.filter(key => !keep.has(key)).map(key => caches.delete(key)));
+}
 
 self.addEventListener('install', (event) => {
   event.waitUntil((async () => {
@@ -20,17 +33,19 @@ self.addEventListener('install', (event) => {
       await caches.delete(CACHE);
       throw error;
     }
-    // An update waits until all existing windows close. Never interrupt writing
-    // or replace the chunks underneath an older open editor.
+    // The complete release is ready. Documents decide when it is safe to reload.
+    await self.skipWaiting();
   })());
 });
 
 self.addEventListener('activate', (event) => {
   event.waitUntil((async () => {
-    await Promise.all((await caches.keys())
-      .filter((key) => key.startsWith(PREFIX) && key !== CACHE && key !== IMAGES)
-      .map((key) => caches.delete(key)));
+    // Only caches present at activation are eligible. A later update may be
+    // downloading its own cache while this worker still serves open windows.
+    obsoleteCaches = (await caches.keys()).filter(key => key.startsWith(PREFIX) && key !== CACHE && key !== IMAGES);
     await self.clients.claim();
+    for (const client of await windows()) client.postMessage({ type: 'APP_VERSION', version: VERSION });
+    await cleanReleases();
   })());
 });
 
@@ -50,7 +65,28 @@ self.addEventListener('fetch', (event) => {
   }
   url.search = '';
   if (urls.has(url.href)) {
-    event.respondWith(caches.open(CACHE).then(async (cache) => (await cache.match(url.href)) || fetch(request)));
+    const version = clientVersions.get(event.clientId);
+    event.respondWith((async () => {
+      if (version && version !== VERSION) {
+        const previous = await caches.open(PREFIX + version);
+        const hit = await previous.match(url.href);
+        if (hit) return hit;
+      }
+      return (await (await caches.open(CACHE)).match(url.href)) || fetch(request);
+    })());
+    return;
+  }
+  // A previous document can request hashed JS/WASM chunks absent from this
+  // release. Search only this app's retained releases before using the network.
+  if (url.origin === location.origin && url.href.startsWith(ROOT) && url.pathname.includes('/assets/')) {
+    event.respondWith((async () => {
+      for (const key of await caches.keys()) {
+        if (!key.startsWith(PREFIX) || key === IMAGES) continue;
+        const hit = await (await caches.open(key)).match(url.href);
+        if (hit) return hit;
+      }
+      return fetch(request);
+    })());
     return;
   }
   // Keep images linked from notes, including opaque cross-origin responses.
@@ -71,7 +107,15 @@ self.addEventListener('fetch', (event) => {
 
 // Images may finish loading before the first worker takes control.
 self.addEventListener('message', (event) => {
-  if (event.data?.type !== 'KEEP_IMAGES' || !event.source?.url?.startsWith(ROOT)) return;
+  if (!event.source?.url?.startsWith(ROOT)) return;
+  if (event.data?.type === 'CLIENT_VERSION') {
+    if (typeof event.data.version !== 'string' || !/^[a-zA-Z0-9-]+$/.test(event.data.version)) return;
+    clientVersions.set(event.source.id, event.data.version);
+    event.source.postMessage({ type: 'APP_VERSION', version: VERSION });
+    event.waitUntil(cleanReleases());
+    return;
+  }
+  if (event.data?.type !== 'KEEP_IMAGES') return;
   const images = Array.isArray(event.data.urls) ? event.data.urls.slice(0, 100) : [];
   event.waitUntil((async () => {
     const cache = await caches.open(IMAGES);

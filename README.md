@@ -89,9 +89,12 @@ browsers provide installation in their address bar or menu. The installed
 app uses the Fold icon and opens in its own window.
 
 If offline setup fails, More offers a retry. Updates download in the
-background and take effect after you close all mdpad windows and reopen.
-They never force a reload while you are writing. Notes and saved images
-stay in place across updates.
+background, with checks on launch, return to the app, and reconnection. A complete
+update opens automatically before you start interacting. While you are working,
+a notice offers **Update now** instead. Reloading waits for the note and tab
+metadata to commit to storage, and pauses during dictation or export. Open older
+windows retain their required assets until they reload or close. Notes, saved
+images, and downloaded dictation models stay in place; reinstalling is unnecessary.
 
 Offline support requires HTTPS or localhost and a production build;
 `npm run dev` does not install a service worker. The first visit and new
@@ -104,6 +107,7 @@ persistent storage where the browser supports it, but does not provide a backup.
 - Use the dots at the top left to switch notes, or swipe horizontally.
 - `Alt+N` opens a note; `Alt+W` closes it. `Alt+1` through `Alt+9` select a
   note, and `Alt+0` selects the tenth.
+- `Alt+R` opens opt-in dictation, then starts/stops recording once enabled.
 - Drop or paste an image, or press `Alt+I` to choose a file or enter a URL.
 - The menu lets you download Markdown, copy text, and change type settings.
 
@@ -111,6 +115,40 @@ The [welcome note](web/welcome.md) has examples you can edit. Captions use a
 line beginning with `:` after a figure or table. Add `{#name}` to give it an
 ID and write `[@name]` to refer to it. `{.wide}` lets a figure or table extend
 beyond the text column on wider screens.
+
+## Dictation
+
+Click the microphone or press **Alt+R**. Choose a language and select
+**Enable & download** to fetch TinyASR's engine, voice detector and selected
+model (about 35–37 MB). Opening the panel alone makes no model requests.
+Download progress, unpacking, microphone permissions, recording, and finishing
+are shown explicitly. **Start dictation** requests microphone permission;
+**Alt+R** or **Esc** stops and inserts the text as one undoable edit.
+
+Recognition runs locally in a worker; audio is neither uploaded nor saved.
+The panel shows a live transcript and a meter that responds to your voice.
+Recordings stop at two minutes or when the page becomes hidden. If you edit,
+move the cursor, or switch notes while recording, the transcript stays in the
+panel until you explicitly insert it at your chosen cursor position.
+
+Models are saved in a separate browser cache when storage permits and reused
+without downloading again. Storage eviction may require a new download.
+**Turn off & remove model** disables dictation and removes that cache. To
+choose another language, turn it off and enable again. English, Russian,
+Ukrainian, Spanish, Italian, Portuguese, French, and German are available.
+Microphone access needs HTTPS or localhost and a browser supporting AudioWorklet,
+WebAssembly SIMD, and gzip decompression.
+
+TinyASR and its models use GPL-3.0-or-later. See
+[third-party notices](THIRD_PARTY_NOTICES.md#tinyasr-optional-dictation) for
+upstream sources, the pinned version, and distribution requirements.
+
+Run `node tests/dictation.mjs` against the preview for consent and failure-path
+checks. Set `TINYASR_FIXTURES` to a directory containing the pinned
+`tinyasr.wasm`, `silero_vad.onnx.gz`, `en-ru-uk.tzf.gz`, and a synthetic mono
+16 kHz `speech.wav` that says “Hello world” to also test real recognition,
+model reuse, undo, and protection against inserting into a changed note.
+Test fixtures are not shipped with the app.
 
 ## Working on the code
 
@@ -154,6 +192,10 @@ The responsive checks cover phone, tablet, desktop, landscape, and reduced-heigh
 viewports. They save screenshots in `test-results/responsive/`. The offline
 checks cover reopening the app without a network, lazy-loaded features, image
 storage, export, failed installation, updates, and subdirectory isolation.
+Run `node tests/offline.mjs webkit` for the full offline/update suite and
+`node tests/pwa-launch.mjs` for Chromium launch/resume updates. The latter uses
+page-only CDP control so worker debugger attachment cannot interfere with
+activation. Both run against the production build and are deployment checks.
 
 Set `CHROME` to use an existing Chromium executable, or install WebKit with
 `npx playwright-core install webkit` and run `node tests/e2e.mjs webkit`.
@@ -161,7 +203,11 @@ Set `URL` if the preview is served at a different address.
 
 ## License and credits
 
-mdpad is [MIT licensed](LICENSE). zmd is Apache-2.0 licensed; bundled fonts
+mdpad's original code is [MIT licensed](LICENSE). The TinyASR worker and audio
+capture adapter are GPL-3.0-or-later, as are the optional TinyASR runtime and
+models. The integrated distribution must meet the GPL terms described in
+[third-party notices](THIRD_PARTY_NOTICES.md#tinyasr-optional-dictation).
+zmd is Apache-2.0 licensed; bundled fonts
 use the SIL Open Font License. The colors are based on
 [Flexoki](https://github.com/kepano/flexoki), and the typography and figure
 layout draw on papra's HTML styles.
@@ -186,6 +232,15 @@ rendered diagrams, fonts, and their licenses. Extract the ZIP and compile
 `main.tex` with XeLaTeX or LuaLaTeX (twice for references). The README in the
 archive explains the setup. Creating the ZIP works offline; compiling it
 requires a separate TeX installation with the packages listed in the source.
+
+When native file sharing is supported for the exported file, a **Ready to save**
+panel offers **Save or share…** and **Download**. The first opens the system share
+sheet (including **Save to Files** on iOS where available); destinations on Android
+depend on installed apps. File preparation shows progress, and the share sheet
+opens only after a fresh tap. Cancelling keeps the prepared snapshot available;
+sharing failures allow retry or download. Unsupported files use a normal browser
+download. Markdown uses the same flow. The app cannot confirm which destination
+you saved to in the system sheet.
 
 All four exports work offline after **Ready offline** appears. Pasted and uploaded images
 are included, along with rendered Mermaid diagrams and math. Linked images

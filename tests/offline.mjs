@@ -1,41 +1,24 @@
 // Self-contained production PWA checks: build first, then node tests/offline.mjs.
 import assert from 'node:assert/strict';
-import { createServer } from 'node:http';
-import { readFile } from 'node:fs/promises';
+import { mkdir } from 'node:fs/promises';
+import { startPwaServer } from './pwa-server.mjs';
 import { chromium, webkit } from 'playwright-core';
 
-let release = 'a';
-let failInstall = false;
-let networkDown = false;
-const types = { html: 'text/html', js: 'text/javascript', css: 'text/css', wasm: 'application/wasm', svg: 'image/svg+xml', png: 'image/png', webmanifest: 'application/manifest+json', woff2: 'font/woff2' };
-const server = createServer(async (req, res) => {
-  if (networkDown) { res.destroy(); return; }
-  const path = new URL(req.url, 'http://localhost').pathname;
-  if (path === '/seed') { res.setHeader('Content-Type', 'text/html'); res.end('<!doctype html><title>Seed</title>'); return; }
-  if (path === '/remote.png') { res.setHeader('Content-Type', 'image/png'); res.end(await readFile('public/icon-192.png')); return; }
-  const file = path.replace(/^\/(pad\/|broken\/)?/, '') || 'index.html';
-  if (failInstall && path.startsWith('/broken/') && file === 'licenses/npm-dependencies.md') { res.writeHead(503); res.end(); return; }
-  try {
-    let data = await readFile('dist/' + file);
-    if (file === 'sw.js') data = Buffer.from(data.toString().replace(/const VERSION = '([^']+)'/, `const VERSION = '$1-${release}'`));
-    if (file === 'index.html') data = Buffer.from(data.toString().replace('</head>', `<meta name="test-release" content="${release}"></head>`));
-    res.setHeader('Content-Type', types[file.split('.').pop()] || 'application/octet-stream');
-    res.setHeader('Cache-Control', 'no-store');
-    res.end(data);
-  } catch { res.writeHead(404); res.end(); }
-});
-await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
-const origin = `http://127.0.0.1:${server.address().port}`;
+const fixture = { release: 'a', failInstall: false, failUpdate: false, networkDown: false };
+const { server, origin } = await startPwaServer(fixture);
 const browser = process.argv[2] === 'webkit' ? await webkit.launch() : await chromium.launch({ executablePath: process.env.CHROME || undefined });
 const errors = [];
 try {
   const context = await browser.newContext({ acceptDownloads: true });
-  context.setDefaultTimeout(15000);
+  context.setDefaultTimeout(60000);
+  await context.addInitScript(() => {
+    Object.defineProperty(navigator, 'share', { configurable: true, value: undefined });
+    Object.defineProperty(navigator, 'canShare', { configurable: true, value: undefined });
+  });
   const setOffline = async (offline) => {
-    networkDown = offline;
-    // WebKit's network emulation can abort cached navigations internally.
-    // Refuse every server connection instead; Chromium also uses OS emulation.
-    if (process.argv[2] !== 'webkit') await context.setOffline(offline);
+    fixture.networkDown = offline;
+    // Refuse all server connections, including worker requests. Browser-level
+    // offline emulation can stall service-worker update jobs and cached navigation.
   };
   let page = await context.newPage();
   const waitFor = async (predicate, arg) => {
@@ -107,34 +90,99 @@ try {
   console.log('PASS: cold offline reopen, editing, local/remote images, first-use math/diagrams/fonts, saving, and export under /pad/.');
 
   await setOffline(false);
-  release='b';
+  // An editor in use must not be reloaded when a new worker takes control.
+  await page.locator('.ed').click();
+  const oldCache = await page.evaluate(async () => {
+    const key = (await caches.keys()).find(key => key.endsWith('-a'));
+    await (await caches.open(key)).put(new URL('assets/old-release-test.js', location.href), new Response('old lazy chunk'));
+    return key;
+  });
+  fixture.release='b';
   await page.evaluate(async()=>{await(await navigator.serviceWorker.getRegistration()).update()});
-  await waitFor(async()=>!!(await navigator.serviceWorker.getRegistration()).waiting);
-  await page.getByRole('button', { name: 'More', exact: true }).click();
-  await page.getByText('An update is ready.', { exact: false }).waitFor();
-  await page.reload();
-  await page.waitForSelector('.scroll.ready');
+  await page.getByRole('button', { name: 'Update now', exact: true }).waitFor();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await mkdir('test-results', { recursive: true });
+  await page.screenshot({ path: 'test-results/pwa-update-mobile.png' });
+  await page.setViewportSize({ width: 1280, height: 720 });
   assert.equal(await page.locator('meta[name="test-release"]').getAttribute('content'),'a');
   assert.equal(await page.evaluate(()=>window.mdpad.ed.value),text);
-  const waiting = await page.evaluate(async()=>{ const r=await navigator.serviceWorker.getRegistration();return {script:r.waiting.scriptURL,scope:r.scope}; });
-  await page.close();
-  // A new page outside scope can observe activation without keeping the old worker alive.
-  page=await context.newPage();await page.goto(origin+'/seed');
-  await waitFor(async scope=>{const r=(await navigator.serviceWorker.getRegistrations()).find(r=>r.scope===scope);return r && !r.waiting && r.active?.state==='activated'},waiting.scope);
   await setOffline(true);
-  await page.goto(origin+'/pad/');await page.waitForSelector('.scroll.ready');
-  assert.equal(await page.locator('meta[name="test-release"]').getAttribute('content'),'b');
-  assert.equal(await page.evaluate(()=>window.mdpad.ed.value),text);
+  assert.equal(await page.evaluate(async () => (await fetch('./assets/old-release-test.js')).text()), 'old lazy chunk');
+  const other = await context.newPage();
+  await other.goto(origin+'/pad/'); await other.waitForSelector('.scroll.ready');
+  assert.equal(await other.locator('meta[name="test-release"]').getAttribute('content'), 'b');
+  assert((await other.evaluate(() => caches.keys())).includes(oldCache), 'An older open editor retains its assets');
+  await other.close(); await page.bringToFront();
+  const latest = text + '\n\nSaved immediately before updating.';
+  await page.evaluate(text => {
+    const ed = window.mdpad.ed; ed.apply(0, ed.value.length, text, [0,0]);
+    window.originalTransaction = IDBDatabase.prototype.transaction;
+    IDBDatabase.prototype.transaction = function(names, mode, ...rest) {
+      if (mode === 'readwrite') throw new DOMException('Test storage failure', 'QuotaExceededError');
+      return window.originalTransaction.call(this, names, mode, ...rest);
+    };
+  }, latest);
+  await page.getByRole('button', { name: 'Update now', exact: true }).click();
+  await page.getByText('Could not save your note. Update paused; please keep this window open.', { exact: true }).waitFor();
+  assert.equal(await page.locator('meta[name="test-release"]').getAttribute('content'), 'a');
+  await page.evaluate(() => IDBDatabase.prototype.transaction = window.originalTransaction);
+  await page.getByRole('button', { name: 'Update now', exact: true }).click();
+  await page.waitForFunction(() => document.querySelector('meta[name="test-release"]')?.content === 'b' && !!window.mdpad?.ed);
+  assert.equal(await page.evaluate(()=>window.mdpad.ed.value),latest);
+  console.log('PASS: update while editing defers reload, retains old chunks, opens new windows offline, and requires a durable save before reload.');
+
+  // A cold launch checks explicitly and applies the next complete release without a tap.
+  await setOffline(false);
+  fixture.release='c';
+  await page.reload();
+  await page.waitForFunction(() => document.querySelector('meta[name="test-release"]')?.content === 'c' && !!window.mdpad?.ed, null, { timeout: 60000 });
+  assert.equal(await page.evaluate(()=>window.mdpad.ed.value),latest);
   await page.locator('.ed img').evaluateAll(images=>images.forEach(img=>img.loading='eager'));
   await page.waitForFunction(()=>[...document.querySelectorAll('.ed img')].every(img=>img.naturalWidth>0));
-  console.log('PASS: update waits for open windows; next launch uses new release offline without losing notes or images.');
+  console.log('PASS: launch automatically downloads and opens a new release, preserving notes and images.');
+  // A cached (BFCache/resume) launch also checks, without an explicit refresh.
+  fixture.release='d';
+  await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })));
+  await page.waitForFunction(() => document.querySelector('meta[name="test-release"]')?.content === 'd' && !!window.mdpad?.ed, null, { timeout: 60000 });
+  assert.equal(await page.evaluate(()=>window.mdpad.ed.value),latest);
+  await setOffline(true); await page.reload(); await page.waitForSelector('.scroll.ready');
+  assert.equal(await page.locator('meta[name="test-release"]').getAttribute('content'), 'd');
+  console.log('PASS: resume checks for updates and the updated app still launches offline.');
 
   await setOffline(false);
+  const writer = await context.newPage();
+  await writer.goto(origin+'/pad/'); await writer.waitForSelector('.scroll.ready');
+  const newerText = latest + '\n\nA newer edit from another window.';
+  await writer.evaluate(text => { const ed = window.mdpad.ed; ed.apply(0, ed.value.length, text, [0,0]); }, newerText);
+  await waitFor(async expected => {
+    const db = await new Promise(resolve => { const r = indexedDB.open('mdpad', 2); r.onsuccess = () => resolve(r.result); });
+    const saved = await new Promise(resolve => { const r = db.transaction('kv').objectStore('kv').get('note'); r.onsuccess = () => resolve(r.result); });
+    db.close(); return saved?.text === expected;
+  }, newerText);
+  await writer.close(); await page.bringToFront();
+  fixture.release='e';
+  await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })));
+  await page.waitForFunction(() => document.querySelector('meta[name="test-release"]')?.content === 'e' && !!window.mdpad?.ed, null, { timeout: 60000 });
+  assert.equal(await page.evaluate(()=>window.mdpad.ed.value),newerText);
+  console.log('PASS: updating an unchanged window cannot overwrite newer saved edits from another window.');
+
+  fixture.failUpdate=true; fixture.release='f';
+  await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })));
+  await page.getByText('Update download could not finish.', { exact: false }).waitFor();
+  assert.equal(await page.locator('meta[name="test-release"]').getAttribute('content'), 'e');
+  await setOffline(true); await page.reload(); await page.waitForSelector('.scroll.ready');
+  assert.equal(await page.locator('meta[name="test-release"]').getAttribute('content'), 'e');
+  fixture.failUpdate=false; await setOffline(false);
+  await page.evaluate(() => window.dispatchEvent(new Event('online')));
+  await page.waitForFunction(() => document.querySelector('meta[name="test-release"]')?.content === 'f' && !!window.mdpad?.ed, null, { timeout: 60000 });
+  assert.equal(await page.evaluate(()=>window.mdpad.ed.value),newerText);
+  console.log('PASS: incomplete update leaves the last good release usable offline; reconnection retries successfully.');
+
   // A second app scope must not evict /pad/'s cache.
-  failInstall=true;
+  fixture.failInstall=true;
   await page.goto(origin+'/broken/');
   await page.waitForFunction(()=>document.querySelector('[data-offline-status]')?.dataset.offlineStatus==='failed');
-  failInstall=false;
+  fixture.failInstall=false;
   await page.getByRole('button',{name:'More',exact:true}).click();
   await page.getByRole('button',{name:'Retry offline setup'}).click();
   await page.waitForFunction(()=>document.querySelector('[data-offline-status]')?.dataset.offlineStatus==='ready');
@@ -144,4 +192,7 @@ try {
   console.log('PASS: failed precache reports failure, retries successfully, and isolates app scopes.');
   assert.deepEqual(errors,[]);
   await context.close();
+} catch (error) {
+  for (const context of browser.contexts()) for (const page of context.pages()) console.log('Update test failure state', await page.evaluate(async () => ({ hidden: document.hidden, version: document.querySelector('meta[name="mdpad-version"]')?.content, release: document.querySelector('meta[name="test-release"]')?.content, notice: document.querySelector('.update-notice')?.textContent, registrations: (await navigator.serviceWorker.getRegistrations()).map(r => ({ active: r.active?.state, waiting: r.waiting?.state, installing: r.installing?.state })), caches: await caches.keys() })).catch(() => ({})));
+  throw error;
 } finally { await browser.close(); await new Promise(resolve=>server.close(resolve)); }

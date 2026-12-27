@@ -1,7 +1,7 @@
 # Third-party notices
 
-mdpad's MIT license applies to its own code. The dependencies and assets below
-retain their original licenses. The production build puts copies in
+mdpad's MIT license applies to its original code. Explicitly marked adaptations,
+dependencies, and assets below retain their upstream licenses. The production build puts copies in
 `dist/licenses/`; keep that directory when distributing the site.
 
 ## Fonts
@@ -75,3 +75,24 @@ font licenses under `META-INF/licenses/`.
 
 EPUB packaging uses zmd and fflate (MIT). Its JavaScript license is included
 in the generated npm dependency notices.
+
+## TinyASR (optional dictation)
+
+Dictation downloads the TinyASR WebAssembly runtime, Silero VAD model, and the
+selected speech model only after the user enables it. Assets are pinned to
+[`39021c5372df3d311c9968583c60331e03ab097b`](https://github.com/dkaraush/tinyasr/tree/39021c5372df3d311c9968583c60331e03ab097b),
+from the upstream repository; they are not included in mdpad's distribution
+or its service-worker precache. The downloaded files are cached separately
+in the user's browser, and can be removed from the dictation panel.
+
+TinyASR and its speech models are **GPL-3.0-or-later**, not MIT. The upstream
+license is included in `public/licenses/TinyASR-GPL-3.0.txt`. The worker adapter and
+16 kHz microphone capture are adapted from the upstream web demo and are
+marked GPL-3.0-or-later in their source headers.
+Silero VAD is MIT licensed, as noted by TinyASR upstream. See
+<https://github.com/dkaraush/tinyasr#license> for training-data attribution.
+
+The MIT license on mdpad's existing code does not relicense TinyASR. Any
+redistribution of an integrated application must satisfy the applicable
+GPL terms, including corresponding source requirements. Loading on demand
+is a performance and consent boundary, not an exemption from those terms.

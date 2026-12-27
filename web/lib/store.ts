@@ -55,6 +55,27 @@ async function store(mode: IDBTransactionMode) {
   return (await db()).transaction(STORE, mode).objectStore(STORE);
 }
 
+// Request success is not a durable save: wait for the transaction to commit.
+const writes = new Set<Promise<void>>();
+function writeRecords(records: [string, unknown][]): Promise<void> {
+  const pending = (async () => {
+    const database = await db();
+    await new Promise<void>((resolve, reject) => {
+      const tx = database.transaction(STORE, 'readwrite');
+      for (const [key, value] of records) tx.objectStore(STORE).put(value, key);
+      tx.oncomplete = () => resolve();
+      tx.onabort = tx.onerror = () => reject(tx.error ?? new Error('Could not save notes'));
+    });
+  })();
+  writes.add(pending);
+  void pending.then(() => writes.delete(pending), () => writes.delete(pending));
+  return pending;
+}
+
+export async function flushWrites() {
+  while (writes.size) await Promise.all([...writes]);
+}
+
 /** The tabs; null before there were any (a first visit, or a note from before tabs). */
 export async function loadTabs(): Promise<Tabs | null> {
   const t = (await req((await store('readonly')).get(TABS))) as Tabs | undefined;
@@ -65,7 +86,7 @@ export async function loadTabs(): Promise<Tabs | null> {
 }
 
 export async function saveTabs(t: Tabs) {
-  await req((await store('readwrite')).put(JSON.parse(JSON.stringify(t)), TABS));
+  await writeRecords([[TABS, JSON.parse(JSON.stringify(t))]]);
 }
 
 export const firstTab = (): Tabs => ({ ids: [KEY], active: KEY, names: {} });
@@ -81,7 +102,7 @@ export async function load(id = KEY): Promise<Saved | null> {
 }
 
 export async function save(id: string, v: Saved) {
-  await req((await store('readwrite')).put(v, id));
+  await writeRecords([[id, v]]);
 }
 
 export async function remove(id: string) {

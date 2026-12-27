@@ -11,6 +11,11 @@ server.httpServer.prependListener('request', (req) => { if (networkDown) req.soc
 const browser = process.argv.includes('webkit') ? await webkit.launch() : await chromium.launch({ executablePath: process.env.CHROME || undefined });
 try {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, acceptDownloads: true });
+  // This suite verifies downloads; file-sharing.mjs covers native delivery.
+  await context.addInitScript(() => {
+    Object.defineProperty(navigator, 'share', { configurable: true, value: undefined });
+    Object.defineProperty(navigator, 'canShare', { configurable: true, value: undefined });
+  });
   const page = await context.newPage();
   page.on('console', msg => { if (msg.type() === 'error') console.log('BROWSER', msg.text()); });
   page.on('pageerror', e => console.log('PAGE ERROR', e));

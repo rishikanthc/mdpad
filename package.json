@@ -1,7 +1,7 @@
 {
   "name": "mdpad",
   "private": true,
-  "version": "0.2.0",
+  "version": "0.3.0",
   "type": "module",
   "scripts": {
     "icons": "node scripts/export-icons.mjs",
@@ -31,7 +31,7 @@
     "mermaid": "^13.0.0"
   },
   "description": "A browser Markdown scratchpad with local notes and live formatting.",
-  "license": "MIT",
+  "license": "(MIT AND GPL-3.0-or-later)",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/rishikanthc/mdpad.git"

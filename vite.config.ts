@@ -38,6 +38,8 @@ function serviceWorker(): Plugin {
       const hash = createHash('sha256').update(template);
       for (const file of files) hash.update(file).update(readFileSync(`${dir}/${file}`));
       const version = hash.digest('hex').slice(0, 16);
+      const index = `${dir}/index.html`;
+      writeFileSync(index, readFileSync(index, 'utf8').replace('</head>', `<meta name="mdpad-version" content="${version}"></head>`));
       const source = template.replace('__VERSION__', version).replace('__FILES__', JSON.stringify(files));
       writeFileSync(`${dir}/sw.js`, source);
     },

@@ -127,8 +127,7 @@ export async function exportNote(format: ExportFormat, text: string, mode: Mode,
     worker.postMessage(job);
   });
   check();
-  const url = URL.createObjectURL(new Blob([result as Uint8Array<ArrayBuffer>], { type: { pdf: 'application/pdf', epub: 'application/epub+zip', latex: 'application/zip', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' }[format] }));
-  const link = document.createElement('a'); link.href = url; link.download = slug(title(text)) + (format === 'latex' ? '-latex.zip' : '.' + format);
-  document.body.append(link); link.click(); link.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 60000);
+  return new File([result as Uint8Array<ArrayBuffer>], slug(title(text)) + (format === 'latex' ? '-latex.zip' : '.' + format), {
+    type: { pdf: 'application/pdf', epub: 'application/epub+zip', latex: 'application/zip', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' }[format],
+  });
 }
