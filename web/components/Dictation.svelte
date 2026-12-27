@@ -313,15 +313,20 @@
       </div>
       <p class="hint">Alt R starts or stops · Esc stops · up to two minutes per recording.</p>
     </div>
+  {:else if phase === 'recording' || phase === 'finishing'}
+    <div class="dictation recording" aria-label="Dictation controls">
+      <span class="voice-dot" class:finishing={phase === 'finishing'} style:--voice-scale={1 + level * 0.6} aria-hidden="true"></span>
+      <span class="recording-copy"><span role="status">{label}</span><span class="elapsed" aria-hidden="true">{Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, '0')}</span></span>
+      {#if phase === 'recording'}<button class="plain-stop" onclick={stop} aria-label="Stop dictation">Stop</button>{:else}<button class="plain-stop" onclick={cancel}>Cancel</button>{/if}
+    </div>
   {:else}
-    <div class="dictation compact" class:live={phase === 'recording'} aria-label="Dictation controls">
+    <div class="dictation compact" aria-label="Dictation controls">
       <div class="recording-row">
-        <div class="signal" class:orbit={phase === 'loading' || phase === 'finishing' || phase === 'permission'} aria-hidden="true">
-          {#each [0.45, 0.8, 1, 0.65, 0.35] as height, i}<i style:height="{phase === 'recording' ? 4 + height * (5 + level * 19) : 5 + height * 12}px" style:animation-delay="{i * 90}ms"></i>{/each}
+        <div class="signal" class:orbit={phase === 'loading' || phase === 'permission'} aria-hidden="true">
+          {#each [0.45, 0.8, 1, 0.65, 0.35] as height, i}<i style:height="{5 + height * 12}px" style:animation-delay="{i * 90}ms"></i>{/each}
         </div>
-        <div class="recording-status"><span role="status" class:error={phase === 'error'}>{label}</span>{#if phase === 'recording'}<span class="sub">{Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, '0')} · {chosen.name}</span>{/if}</div>
-        {#if phase === 'recording'}<button class="primary" onclick={stop} aria-label="Stop dictation"><span class="stop"></span>Stop</button>
-        {:else if working}<button onclick={cancel}>Cancel</button>
+        <div class="recording-status"><span role="status" class:error={phase === 'error'}>{label}</span></div>
+        {#if working}<button onclick={cancel}>Cancel</button>
         {:else}<button class="primary" onclick={start}>{phase === 'error' ? 'Retry dictation' : 'Start dictation'}</button><button class="close" onclick={dismiss} aria-label="Close dictation">×</button>{/if}
       </div>
       {#if phase === 'loading'}
@@ -345,14 +350,20 @@
   .compact { width: min(370px, calc(100% - 24px)); padding: 10px 12px; border-radius: 16px; }
   .recording-row { display: flex; align-items: center; gap: 10px; }
   .recording-status { flex: 1; min-width: 0; font-size: 12px; line-height: 1.4; }
-  .recording-status .sub { display: block; margin-top: 2px; }
+  .dictation.recording { width: auto; max-width: calc(100% - 32px); display: flex; align-items: center; gap: 10px; overflow: visible; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
+  .recording-copy { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; min-width: 0; font-size: 11px; color: var(--tx-2); }
+  .elapsed { font: 10px var(--mono); font-variant-numeric: tabular-nums; opacity: .7; }
+  .voice-dot { position: relative; flex: none; width: 6px; height: 6px; border-radius: 50%; color: var(--cyan); background: currentColor; transform: scale(var(--voice-scale, 1)); transition: transform 120ms ease-out; }
+  .voice-dot::after { content: ''; position: absolute; inset: -4px; border: 1px solid currentColor; border-radius: 50%; animation: voice-pulse 2.4s ease-out infinite; }
+  .voice-dot.finishing::after { animation-duration: 1.2s; }
+  .plain-stop, .plain-stop:hover { flex: none; padding: 0 8px; min-width: 44px; min-height: 44px; background: none; border: 0; border-radius: 0; font-size: 11px; color: var(--tx-2); }
+  .plain-stop:hover { color: var(--tx); text-decoration: underline; text-underline-offset: 3px; }
+  @keyframes voice-pulse { 0% { opacity: .5; transform: scale(.5); } 80%, 100% { opacity: 0; transform: scale(1.5); } }
   .compact .signal { width: 32px; height: 32px; gap: 2px; }
   .compact button { flex: none; min-height: 44px; }
   h2 { font: 500 18px/1.25 var(--sans); letter-spacing: -.04em; margin: 0 0 4px; color: var(--tx-strong); }
-  .sub { font-size: 10px; color: var(--tx-2); }
   .signal { flex: none; display: flex; align-items: center; justify-content: center; gap: 3px; width: 48px; height: 48px; border-radius: 50%; background: color-mix(in srgb, var(--cyan) 9%, var(--bg)); color: var(--cyan); transition: box-shadow .3s; }
   .signal i { display: block; width: 3px; border-radius: 4px; background: currentColor; transition: height 90ms ease-out; }
-  .live .signal { animation: breathe 2.6s ease-in-out infinite; }
   .orbit i { animation: ripple 1s ease-in-out infinite alternate; }
   p { margin: 14px 0; }
   p:empty { display: none; }
@@ -367,10 +378,8 @@
   .actions { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 16px; }
   .primary { background: var(--cyan); color: var(--bg); border-color: transparent; }
   .primary:hover { background: color-mix(in srgb, var(--cyan) 85%, var(--tx)); }
-  .stop { display: inline-block; width: 8px; height: 8px; border-radius: 2px; background: currentColor; margin-right: 5px; }
   @keyframes arrive { from { opacity: 0; transform: translateY(12px) scale(.97); } to { opacity: 1; transform: none; } }
-  @keyframes breathe { 50% { box-shadow: 0 0 0 7px color-mix(in srgb, var(--cyan) 5%, transparent); } }
   @keyframes ripple { to { transform: scaleY(.35); opacity: .4; } }
   @media (max-width: 40rem) { .dictation { right: 12px; bottom: max(34px, env(safe-area-inset-bottom)); } button { min-height: 44px; } }
-  @media (prefers-reduced-motion: reduce) { .dictation, .live .signal, .orbit i { animation: none; } .signal i, progress::-webkit-progress-value { transition: none; } }
+  @media (prefers-reduced-motion: reduce) { .dictation, .voice-dot::after, .orbit i { animation: none; } .signal i, progress::-webkit-progress-value { transition: none; } .voice-dot { transition: none; transform: none; } }
 </style>

@@ -47,7 +47,13 @@ try {
   await say('Hello'); assert.equal(await value(), 'Start. Hello');
   await mkdir('test-results/dictation', { recursive: true });
   await page.setViewportSize({ width: 390, height: 480 });
+  await page.waitForTimeout(350); // Let the entrance animation settle for visual inspection.
   await page.screenshot({ path: 'test-results/dictation/live-mobile.png' });
+  const chrome = await page.locator('.recording').evaluate(el => { const style = getComputedStyle(el); return [style.backgroundColor, style.boxShadow, style.borderTopWidth]; });
+  assert.deepEqual(chrome, ['rgba(0, 0, 0, 0)', 'none', '0px']);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  assert.equal(await page.locator('.voice-dot').evaluate(el => getComputedStyle(el, '::after').animationName), 'none');
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
   const bar = await page.locator('.dictation').boundingBox();
   assert(bar.x >= 0 && bar.x + bar.width <= 390 && bar.y + bar.height <= 480);
   await say('Hello world'); assert.equal(await value(), 'Start. Hello world');

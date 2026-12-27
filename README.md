@@ -125,7 +125,7 @@ Download progress, unpacking, microphone permissions, recording, and finishing
 are shown explicitly. After setup, one tap on the microphone or **Alt+R** starts
 recording immediately. Words appear directly in the editor while you speak;
 there is no transcript dialog or Insert button. **Alt+R**, **Esc**, or **Stop**
-ends recording. A compact voice meter keeps recording status visible.
+ends recording. An unboxed pulsing dot, timer, and plain Stop control keep recording status visible.
 
 You can type while speaking. Recognition revises only its untouched insertion;
 typing or moving the cursor seals the words already shown, and subsequent speech
