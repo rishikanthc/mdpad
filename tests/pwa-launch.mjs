@@ -15,7 +15,8 @@ const child = spawn(process.env.CHROME || chromium.executablePath(), [
   '--headless', '--no-sandbox', '--disable-dev-shm-usage', '--no-first-run',
   '--remote-debugging-pipe', `--user-data-dir=${profile}`,
 ], { stdio: ['ignore', 'ignore', 'pipe', 'pipe', 'pipe'] });
-child.stderr.on('data', () => {});
+let browserLog = '';
+child.stderr.on('data', data => { browserLog = (browserLog + data).slice(-4000); });
 let nextId = 0, buffer = '';
 console.log('Starting Chromium launch test');
 const pending = new Map();
@@ -100,10 +101,13 @@ try {
   assert.equal(await evaluate(() => window.mdpad.ed.value), note);
   console.log('PASS Chromium: updated release launches offline without reinstalling');
 } catch (error) {
+  console.log('Browser diagnostics', browserLog);
   console.log('Update failure state', await evaluate(async () => ({ version: document.querySelector('meta[name="test-release"]')?.content, notice: document.querySelector('.update-notice')?.textContent, worker: (await navigator.serviceWorker.getRegistration())?.waiting?.state })).catch(() => ({})));
   throw error;
 } finally {
-  child.kill('SIGTERM'); await ended;
+  child.kill('SIGTERM');
+  const forceExit = setTimeout(() => child.kill('SIGKILL'), 3000);
+  await ended; clearTimeout(forceExit);
   server.closeAllConnections(); await new Promise(resolve => server.close(resolve));
   await rm(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
 }

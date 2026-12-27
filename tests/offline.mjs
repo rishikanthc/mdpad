@@ -1,15 +1,21 @@
 // Self-contained production PWA checks: build first, then node tests/offline.mjs.
 import assert from 'node:assert/strict';
-import { mkdir } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { startPwaServer } from './pwa-server.mjs';
 import { chromium, webkit } from 'playwright-core';
 
 const fixture = { release: 'a', failInstall: false, failUpdate: false, networkDown: false };
 const { server, origin } = await startPwaServer(fixture);
-const browser = process.argv[2] === 'webkit' ? await webkit.launch() : await chromium.launch({ executablePath: process.env.CHROME || undefined });
+// Installed PWAs use persistent storage. WebKit's ephemeral contexts may drop
+// CacheStorage and registrations during navigation, unlike an installed app.
+const profile = await mkdtemp(join(tmpdir(), 'mdpad-offline-'));
+const engine = process.argv[2] === 'webkit' ? webkit : chromium;
+const context = await engine.launchPersistentContext(profile, { acceptDownloads: true,
+  ...(engine === chromium && process.env.CHROME ? { executablePath: process.env.CHROME } : {}) });
 const errors = [];
 try {
-  const context = await browser.newContext({ acceptDownloads: true });
   context.setDefaultTimeout(60000);
   await context.addInitScript(() => {
     Object.defineProperty(navigator, 'share', { configurable: true, value: undefined });
@@ -193,6 +199,7 @@ try {
   assert.deepEqual(errors,[]);
   await context.close();
 } catch (error) {
-  for (const context of browser.contexts()) for (const page of context.pages()) console.log('Update test failure state', await page.evaluate(async () => ({ hidden: document.hidden, version: document.querySelector('meta[name="mdpad-version"]')?.content, release: document.querySelector('meta[name="test-release"]')?.content, notice: document.querySelector('.update-notice')?.textContent, registrations: (await navigator.serviceWorker.getRegistrations()).map(r => ({ active: r.active?.state, waiting: r.waiting?.state, installing: r.installing?.state })), caches: await caches.keys() })).catch(() => ({})));
+  console.log('Page errors', errors);
+  for (const page of context.pages()) console.log('Update test failure state', await page.evaluate(async () => ({ hidden: document.hidden, version: document.querySelector('meta[name="mdpad-version"]')?.content, release: document.querySelector('meta[name="test-release"]')?.content, notice: document.querySelector('.update-notice')?.textContent, fatal: document.querySelector('.fatal')?.textContent, registrations: (await navigator.serviceWorker.getRegistrations()).map(r => ({ active: r.active?.state, waiting: r.waiting?.state, installing: r.installing?.state })), caches: await caches.keys() })).catch(() => ({})));
   throw error;
-} finally { await browser.close(); await new Promise(resolve=>server.close(resolve)); }
+} finally { await context.close(); await rm(profile, { recursive: true, force: true }); await new Promise(resolve=>server.close(resolve)); }
