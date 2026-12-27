@@ -119,21 +119,25 @@ beyond the text column on wider screens.
 ## Dictation
 
 Click the microphone or press **Alt+R**. Choose a language and select
-**Enable & download** to fetch TinyASR's engine, voice detector and selected
+**Enable & start dictation** to fetch TinyASR's engine, voice detector and selected
 model (about 35–37 MB). Opening the panel alone makes no model requests.
 Download progress, unpacking, microphone permissions, recording, and finishing
-are shown explicitly. **Start dictation** requests microphone permission;
-**Alt+R** or **Esc** stops and inserts the text as one undoable edit.
+are shown explicitly. After setup, one tap on the microphone or **Alt+R** starts
+recording immediately. Words appear directly in the editor while you speak;
+there is no transcript dialog or Insert button. **Alt+R**, **Esc**, or **Stop**
+ends recording. A compact voice meter keeps recording status visible.
 
+You can type while speaking. Recognition revises only its untouched insertion;
+typing or moving the cursor seals the words already shown, and subsequent speech
+follows the cursor. Undo groups consecutive speech revisions without including
+your typed edits. Native keyboard composition finishes before speech changes
+the editor. Switching notes stops dictation to keep speech in the right note.
 Recognition runs locally in a worker; audio is neither uploaded nor saved.
-The panel shows a live transcript and a meter that responds to your voice.
-Recordings stop at two minutes or when the page becomes hidden. If you edit,
-move the cursor, or switch notes while recording, the transcript stays in the
-panel until you explicitly insert it at your chosen cursor position.
+Recordings stop at two minutes or when the page becomes hidden.
 
 Models are saved in a separate browser cache when storage permits and reused
 without downloading again. Storage eviction may require a new download.
-**Turn off & remove model** disables dictation and removes that cache. To
+**More → Dictation settings → Turn off & remove model** disables dictation and removes that cache. To
 choose another language, turn it off and enable again. English, Russian,
 Ukrainian, Spanish, Italian, Portuguese, French, and German are available.
 Microphone access needs HTTPS or localhost and a browser supporting AudioWorklet,
@@ -143,11 +147,12 @@ TinyASR and its models use GPL-3.0-or-later. See
 [third-party notices](THIRD_PARTY_NOTICES.md#tinyasr-optional-dictation) for
 upstream sources, the pinned version, and distribution requirements.
 
-Run `node tests/dictation.mjs` against the preview for consent and failure-path
+Run `node tests/dictation-live.mjs` for concurrent typing, streaming revisions,
+undo/redo, composition, and note-switch coverage. Run `node tests/dictation.mjs` for consent and failure-path
 checks. Set `TINYASR_FIXTURES` to a directory containing the pinned
 `tinyasr.wasm`, `silero_vad.onnx.gz`, `en-ru-uk.tzf.gz`, and a synthetic mono
 16 kHz `speech.wav` that says “Hello world” to also test real recognition,
-model reuse, undo, and protection against inserting into a changed note.
+model reuse, undo, and typing while speaking.
 Test fixtures are not shipped with the app.
 
 ## Working on the code

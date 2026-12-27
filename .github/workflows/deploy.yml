@@ -47,6 +47,10 @@ jobs:
         run: node tests/mobile-caret.mjs
       - name: Verify mobile native input and saved whitespace
         run: node tests/mobile-input.mjs
+      - name: Verify live dictation and concurrent editing
+        run: node tests/dictation-live.mjs
+      - name: Verify dictation consent and download errors
+        run: node tests/dictation.mjs
       - name: Verify native file sharing and download fallback
         run: node tests/file-sharing.mjs
       - name: Verify offline PDF and EPUB export

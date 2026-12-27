@@ -7,6 +7,7 @@
   import * as store from './lib/store';
   import { canShareFile, downloadFile } from './lib/file-delivery';
   import Contents from './components/Contents.svelte';
+  import { LiveInsertion } from './lib/dictation/live';
   import Dictation from './components/Dictation.svelte';
   import PwaStatus from './components/PwaStatus.svelte';
   import TabDots from './components/TabDots.svelte';
@@ -68,21 +69,16 @@
   let ed: Editor;
   let dictation = $state<Dictation>();
   let dictating = $state(false);
-  let dictationTarget: { id: string; text: string; selection: [number, number] } | undefined;
+  let liveDictation: { id: string; insertion: LiveInsertion } | undefined;
   function captureDictation() {
-    dictationTarget = { id: tabs.active, text: ed.value, selection: [...ed.selection] };
-  }
-  function insertDictation(text: string, force: boolean) {
     if (!ready || switching || previewing) return false;
-    const target = dictationTarget;
-    const selection = ed.selection;
-    if (!force && (!target || target.id !== tabs.active || target.text !== ed.value || target.selection.some((v, i) => v !== selection[i]))) return false;
-    const [a, b] = [...(force ? selection : target!.selection)].sort((x, y) => x - y);
-    // Respect surrounding prose without joining words or adding redundant spaces.
-    const before = a > 0 && /[\p{L}\p{N}.,;:!?)]/u.test(ed.value[a - 1]) ? ' ' : '';
-    const after = b < ed.value.length && /[\p{L}\p{N}]/u.test(ed.value[b]) ? ' ' : '';
-    ed.apply(a, b - a, before + text + after);
-    ed.focus();
+    liveDictation = { id: tabs.active, insertion: new LiveInsertion(ed) };
+    return true;
+  }
+  function insertDictation(text: string) {
+    if (!ready || switching || previewing || !ed.acceptingDictation) return false;
+    if (!liveDictation || liveDictation.id !== tabs.active) return false;
+    liveDictation.insertion.update(text);
     return true;
   }
   function openDictation() {
@@ -175,6 +171,8 @@
       return queueDone;
     }
     if (switching || id === tabs.active || !tabs.ids.includes(id)) return;
+    dictation?.endSession();
+    liveDictation = undefined;
     switching = true;
     try {
       dirty = true; // keep the caret and scroll position of the tab being left
@@ -234,6 +232,8 @@
     const i = tabs.ids.indexOf(tabs.active);
     sw = { x: e.clientX, y: e.clientY, index: i, pos: i };
     swY = e.clientY;
+    dictation?.endSession();
+    liveDictation = undefined;
     switching = true;
     document.documentElement.classList.add('switching');
     swOpening = (async () => {
@@ -944,6 +944,7 @@
       <button role="menuitem" onclick={() => closeTab()} disabled={tabs.ids.length === 1}>Close tab <kbd>Alt W</kbd></button>
       <hr />
       <button role="menuitem" onclick={() => { pop = ''; toggleTheme(); }}>Toggle theme <kbd>Alt T</kbd></button>
+      <button role="menuitem" onclick={() => { pop = ''; dictation?.showSettings(); }}>Dictation settings</button>
       <button role="menuitem" onclick={() => { pop = ''; help.showModal(); }}>Keyboard shortcuts</button>
       <hr />
       <a role="menuitem" href="./about/" target="_blank" rel="noopener">About mdpad <span aria-hidden="true">↗</span></a>

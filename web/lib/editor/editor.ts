@@ -127,6 +127,11 @@ export class Editor {
 
   // ---------------------------------------------------------------- API
 
+  /** Never patch the DOM while a native keyboard owns an unfinished edit. */
+  get acceptingDictation() {
+    return !this.composing && !this.pending.length;
+  }
+
   get value() {
     return this.text;
   }

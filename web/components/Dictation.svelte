@@ -4,13 +4,19 @@
   import captureUrl from '../lib/dictation/capture.worklet.js?url';
 
   let { capture, insert, focus, onactive }: {
-    capture: () => void;
-    insert: (text: string, force: boolean) => boolean;
+    capture: () => boolean;
+    insert: (text: string) => boolean;
     focus: () => void;
     onactive: (active: boolean) => void;
   } = $props();
-  type Phase = 'setup' | 'loading' | 'ready' | 'permission' | 'recording' | 'finishing' | 'review' | 'error';
+  type Phase = 'setup' | 'loading' | 'ready' | 'permission' | 'recording' | 'finishing' | 'error';
   let open = $state(false);
+  let settings = $state(false);
+  let delivery = 0;
+  let lastDelivered = '';
+  function deliver() {
+    if (transcript !== lastDelivered && insert(transcript)) lastDelivered = transcript;
+  }
   export function canReload() { return !open; }
   let phase = $state<Phase>('setup');
   let language = $state('en');
@@ -60,7 +66,7 @@
   }
   function armTimeout() {
     clearTimeout(watchdog);
-    watchdog = window.setTimeout(() => fail('Speech recognition took too long. Please retry; your note is unchanged.'), 120000);
+    watchdog = window.setTimeout(() => fail('Speech recognition took too long. Please retry. Words already added are kept.'), 120000);
   }
   function closeMic() {
     clearInterval(timer);
@@ -71,6 +77,7 @@
   }
   function dispose() {
     generation++;
+    clearInterval(delivery);
     closeMic(); clearTimeout(watchdog);
     pending?.reject(new Error('Cancelled')); pending = undefined;
     worker?.terminate(); worker = undefined; modelFile = '';
@@ -102,6 +109,7 @@
         }
       }
     }
+    if (data.type === 'events') deliver();
     if (data.type === pending?.type) {
       clearTimeout(watchdog);
       const resolve = pending!.resolve; pending = undefined; resolve();
@@ -131,7 +139,10 @@
     }
   }
   async function start() {
-    if (working) return;
+    if (working || !capture()) return;
+    settings = false; open = true; focus();
+    lastDelivered = committed = transcript = '';
+    delivery = window.setInterval(deliver, 60);
     phase = 'permission'; label = 'Preparing microphone…';
     const attempt = generation;
     try {
@@ -143,8 +154,8 @@
       // Attach a handler immediately, even while the model is loading.
       const resumed = audioReady.then(() => null, (e: Error) => e);
       if (!await prepare()) { if (attempt === generation) closeMic(); return; }
-      capture(); committed = transcript = ''; seconds = silent = 0;
-      phase = 'permission'; label = 'Allow microphone access in your browser to begin. You can cancel below.';
+      seconds = silent = 0;
+      phase = 'permission'; label = 'Allow microphone access in your browser to begin. You can cancel here.';
       onactive(true);
       if (attempt !== generation) return;
       const mic = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
@@ -212,30 +223,41 @@
       await expect('stopped', { type: 'stop' });
       if (attempt !== generation) return;
       onactive(false);
-      transcript = transcript.trim();
-      if (!transcript) { phase = 'ready'; label = 'No speech detected. Try again and speak closer to your microphone.'; }
-      else if (insert(transcript, false)) {
-        phase = 'ready'; transcript = ''; label = 'Added to your note. Undo works as usual.';
-      } else {
-        phase = 'review'; label = 'Your note or cursor changed. Choose where to insert your words, then insert below.';
+      deliver();
+      // A composing keyboard keeps ownership until compositionend. Delivery
+      // stays queued instead of patching its DOM or losing the final words.
+      if (transcript !== lastDelivered) {
+        label = 'Finishing after your current keystroke…';
+        while (attempt === generation && transcript !== lastDelivered) {
+          await new Promise(resolve => setTimeout(resolve, 60));
+          deliver();
+        }
       }
+      if (attempt !== generation) return;
+      clearInterval(delivery);
+      phase = 'ready';
+      if (!transcript) label = 'No speech detected. Try again closer to your microphone.';
+      else { open = false; label = ''; }
     } catch (e) { if (attempt === generation) fail((e as Error).message); }
     finally { finishing = false; }
   }
   export async function toggle() {
     if (phase === 'recording') return stop();
     if (working) { open = true; return; }
-    if (!open) {
-      open = true;
-      if (enabled && phase === 'setup') { phase = 'ready'; label = 'The model loads only when you start dictation.'; }
-      await tick(); panel?.focus();
-      return;
-    }
-    if (phase === 'ready') void start();
+    if (enabled) { void start(); return; }
+    open = settings = true;
+    await tick(); panel?.focus();
   }
+  export function showSettings() {
+    if (working) { open = true; return; }
+    open = settings = true;
+  }
+  // Switching notes ends ownership immediately; late worker results must
+  // never land in the next note. Words already streamed are ordinary edits.
+  export function endSession() { if (working) cancel(); }
   function cancel() {
     dispose(); transcript = committed = '';
-    phase = enabled ? 'ready' : 'setup'; label = 'Cancelled. Your note is unchanged.';
+    phase = enabled ? 'ready' : 'setup'; label = ''; open = false;
   }
   function dismiss() {
     if (working) return;
@@ -246,7 +268,7 @@
     phase = 'loading'; label = 'Removing saved speech models…';
     try { await Promise.all((await caches.keys()).filter(k => k.startsWith(cachePrefix())).map(k => caches.delete(k))); label = ''; }
     catch { label = 'Dictation is off. To remove saved models, clear this site’s browser storage.'; }
-    phase = 'setup';
+    phase = 'setup'; settings = true;
   }
   function key(e: KeyboardEvent) {
     if (e.key === 'Escape' && open && !e.isComposing) {
@@ -258,8 +280,7 @@
     if (e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && e.code === 'KeyR' && !e.isComposing) {
       e.preventDefault(); e.stopImmediatePropagation();
       if (!e.repeat) {
-        if (enabled && !working && phase === 'ready') { open = true; void start(); }
-        else void toggle();
+        void toggle();
       }
     }
   }
@@ -277,41 +298,38 @@
 </script>
 
 {#if open}
-  <div class="dictation" class:live={phase === 'recording'} bind:this={panel} tabindex="-1" role="dialog" aria-label="Dictation">
-    <header><span class="eyebrow">VOICE TO NOTE</span><kbd>Alt R</kbd>{#if !working}<button class="close" onclick={dismiss} aria-label="Close dictation">×</button>{/if}</header>
-    <div class="heading">
-      <div class="signal" class:orbit={phase === 'loading' || phase === 'finishing'} aria-hidden="true">
-        {#each [0.45, 0.8, 1, 0.65, 0.35] as height, i}<i style:height="{phase === 'recording' ? 5 + height * (8 + level * 30) : 6 + height * 15}px" style:animation-delay="{i * 90}ms"></i>{/each}
+  {#if settings && !working}
+    <div class="dictation" bind:this={panel} tabindex="-1" role="dialog" aria-label="Dictation settings">
+      <header><span class="eyebrow">VOICE TO NOTE</span><kbd>Alt R</kbd><button class="close" onclick={dismiss} aria-label="Close dictation">×</button></header>
+      <h2>{enabled ? 'Dictation' : 'Write with your voice.'}</h2>
+      <p>Speech appears directly in your note. You can type as you speak. Audio stays on your device.</p>
+      {#if !enabled}
+        <label class="language">Language <select bind:value={language}>{#each languages as l}<option value={l.code}>{l.name}</option>{/each}</select></label>
+        <p class="hint">Enabling downloads about {Math.ceil((chosen.bytes + 2822838) / 1e6)} MB from GitHub and saves the model in this browser. Nothing downloads until you enable.</p>
+      {/if}
+      <div class="actions">
+        {#if !enabled}<button class="primary" onclick={start}>Enable & start dictation</button><button onclick={dismiss}>Not now</button>
+        {:else}<button class="primary" onclick={start}>Start dictation</button><button onclick={disable}>Turn off & remove model</button>{/if}
       </div>
-      <div><h2>{phase === 'setup' ? 'A little room to speak.' : phase === 'recording' ? 'Speak your mind.' : phase === 'finishing' ? 'One finishing touch.' : phase === 'loading' ? 'Making room for your voice.' : 'Dictation'}</h2><span class="sub">{phase === 'recording' ? `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')} · ${chosen.name} · on device` : 'Private by design · powered by TinyASR'}</span></div>
+      <p class="hint">Alt R starts or stops · Esc stops · up to two minutes per recording.</p>
     </div>
-    {#if phase === 'setup'}
-      <p>Turn speech into text, entirely on your device. Enabling downloads a speech model and engine (about {Math.ceil((chosen.bytes + 2822838) / 1e6)} MB) from GitHub and saves them in this browser when storage is available. Audio is never uploaded.</p>
-      <label class="language">Language <select bind:value={language}>{#each languages as l}<option value={l.code}>{l.name}</option>{/each}</select></label>
-      <p class="hint">Nothing downloads until you enable. Microphone access is requested when you start. Each recording can be up to two minutes.</p>
-    {/if}
-    <div role="status" aria-live="polite"><p class:error={phase === 'error'}>{label}</p></div>
-    {#if phase === 'loading'}
-      <progress aria-label={label} max={total || 1} value={total ? loaded : undefined}></progress>
-      {#if total}<div class="download">{(loaded / 1e6).toFixed(1)} / {(total / 1e6).toFixed(1)} MB <span>{Math.min(100, Math.floor(loaded / total * 100))}%</span></div>{/if}
-    {/if}
-    {#if transcript}<div class="transcript" aria-label="Dictation transcript">{transcript}</div>{/if}
-    <div class="actions">
-      {#if phase === 'setup'}
-        <button class="primary" onclick={() => prepare()}>Enable & download</button><button onclick={dismiss}>Not now</button>
-      {:else if phase === 'recording'}
-        <button class="primary" onclick={stop}><span class="stop"></span> Stop & insert</button><button onclick={cancel}>Discard</button>
-      {:else if working}
-        <button onclick={cancel}>Cancel</button>
-      {:else if transcript}
-        <button class="primary" onclick={() => { if (insert(transcript, true)) { transcript = ''; phase = 'ready'; label = 'Added to your note.'; } }}>Insert at cursor</button><button onclick={cancel}>Discard</button>
-      {:else}
-        <button class="primary" onclick={start}>{phase === 'error' ? 'Retry dictation' : 'Start dictation'}</button>
-        <button onclick={disable}>Turn off & remove model</button>
+  {:else}
+    <div class="dictation compact" class:live={phase === 'recording'} aria-label="Dictation controls">
+      <div class="recording-row">
+        <div class="signal" class:orbit={phase === 'loading' || phase === 'finishing' || phase === 'permission'} aria-hidden="true">
+          {#each [0.45, 0.8, 1, 0.65, 0.35] as height, i}<i style:height="{phase === 'recording' ? 4 + height * (5 + level * 19) : 5 + height * 12}px" style:animation-delay="{i * 90}ms"></i>{/each}
+        </div>
+        <div class="recording-status"><span role="status" class:error={phase === 'error'}>{label}</span>{#if phase === 'recording'}<span class="sub">{Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, '0')} · {chosen.name}</span>{/if}</div>
+        {#if phase === 'recording'}<button class="primary" onclick={stop} aria-label="Stop dictation"><span class="stop"></span>Stop</button>
+        {:else if working}<button onclick={cancel}>Cancel</button>
+        {:else}<button class="primary" onclick={start}>{phase === 'error' ? 'Retry dictation' : 'Start dictation'}</button><button class="close" onclick={dismiss} aria-label="Close dictation">×</button>{/if}
+      </div>
+      {#if phase === 'loading'}
+        <progress aria-label={label} max={total || 1} value={total ? loaded : undefined}></progress>
+        {#if total}<div class="download">{(loaded / 1e6).toFixed(1)} / {(total / 1e6).toFixed(1)} MB <span>{Math.min(100, Math.floor(loaded / total * 100))}%</span></div>{/if}
       {/if}
     </div>
-    {#if phase === 'ready'}<p class="hint">Alt R starts or stops · Esc stops recording · undo removes the insertion.</p>{/if}
-  </div>
+  {/if}
 {/if}
 
 <style>
@@ -324,7 +342,12 @@
   button:hover { background: var(--ui); }
   button:focus-visible, select:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
   button.close { padding: 0; background: transparent; border: 0; font-size: 22px; min-height: 30px; width: 30px; color: var(--tx-2); }
-  .heading { display: flex; align-items: center; gap: 13px; }
+  .compact { width: min(370px, calc(100% - 24px)); padding: 10px 12px; border-radius: 16px; }
+  .recording-row { display: flex; align-items: center; gap: 10px; }
+  .recording-status { flex: 1; min-width: 0; font-size: 12px; line-height: 1.4; }
+  .recording-status .sub { display: block; margin-top: 2px; }
+  .compact .signal { width: 32px; height: 32px; gap: 2px; }
+  .compact button { flex: none; min-height: 44px; }
   h2 { font: 500 18px/1.25 var(--sans); letter-spacing: -.04em; margin: 0 0 4px; color: var(--tx-strong); }
   .sub { font-size: 10px; color: var(--tx-2); }
   .signal { flex: none; display: flex; align-items: center; justify-content: center; gap: 3px; width: 48px; height: 48px; border-radius: 50%; background: color-mix(in srgb, var(--cyan) 9%, var(--bg)); color: var(--cyan); transition: box-shadow .3s; }
@@ -341,7 +364,6 @@
   progress::-webkit-progress-bar { background: var(--ui); }
   progress::-webkit-progress-value { background: var(--cyan); transition: width .2s; }
   .download { display: flex; justify-content: space-between; margin-top: 5px; font: 10px var(--mono); color: var(--tx-2); }
-  .transcript { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 150px; overflow: auto; padding: 12px; margin: 14px 0; background: var(--bg-2); border-radius: 10px; font: 16px/1.55 var(--text); }
   .actions { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 16px; }
   .primary { background: var(--cyan); color: var(--bg); border-color: transparent; }
   .primary:hover { background: color-mix(in srgb, var(--cyan) 85%, var(--tx)); }

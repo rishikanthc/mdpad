@@ -2,7 +2,7 @@
 // step until a pause, a newline or a jump elsewhere.
 
 export type Sel = [number, number];
-export type Kind = 'type' | 'delete' | 'other';
+export type Kind = 'type' | 'delete' | 'dictation' | 'other';
 
 export interface Step {
   at: number;
@@ -34,6 +34,11 @@ export class History {
   record(s: Step) {
     this.undone = [];
     const p = this.done[this.done.length - 1];
+    // Streaming hypotheses replace their own previous insertion as one undo step.
+    // Typing, selection breaks and undo naturally end this group.
+    if (p && !this.seal && s.kind === 'dictation' && p.kind === 'dictation' && s.at === p.at && s.removed === p.inserted) {
+      p.inserted = s.inserted; p.after = s.after; p.time = s.time; return;
+    }
     if (p && !this.seal && s.kind === p.kind && s.kind !== 'other' && s.time - p.time < GROUP_MS) {
       if (s.kind === 'type' && !s.removed && s.at === p.at + p.inserted.length && !s.inserted.includes('\n') && !(/\s$/.test(p.inserted) && !/\s/.test(s.inserted))) {
         p.inserted += s.inserted;
