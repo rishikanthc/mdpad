@@ -1,0 +1,182 @@
+/** Direct-manipulation paging. No storage, parsing, or layout reads in touchmove. */
+export interface PagePreview { element: HTMLElement; destroy(): void }
+interface Options {
+  scroller: HTMLElement;
+  enabled(): boolean;
+  prepareEnabled(): boolean;
+  ids(): string[];
+  active(): string;
+  prepare(id: string): Promise<PagePreview>;
+  commit(id: string): Promise<void>;
+}
+interface Drag { x: number; y: number; time: number; lastX: number; lastTime: number; velocity: number; width: number; axis: '' | 'x'; left?: string; right?: string }
+export class TouchTabs {
+  private previews = new Map<string, PagePreview>();
+  private generation = 0;
+  private drag?: Drag;
+  private offset = 0;
+  private frame = 0;
+  private settling = false;
+  private disposed = false;
+  private refreshAfter = false;
+  private suppressClickUntil = 0;
+  constructor(private options: Options) {
+    const el = options.scroller;
+    el.addEventListener('touchstart', this.start, { passive: true });
+    el.addEventListener('touchmove', this.move, { passive: false });
+    el.addEventListener('touchend', this.end);
+    el.addEventListener('touchcancel', this.cancel);
+    el.addEventListener('click', this.click, true);
+    el.addEventListener('beforeinput', this.cancel, true);
+    window.addEventListener('resize', this.cancel);
+    window.visualViewport?.addEventListener('resize', this.cancel);
+    document.addEventListener('visibilitychange', this.hidden);
+  }
+  get busy() { return !!this.drag || this.settling; }
+  async refresh() {
+    if (this.disposed) return;
+    if (this.settling) { this.refreshAfter = true; return; }
+    if (this.drag) this.reset();
+    const generation = ++this.generation;
+    this.clearPreviews();
+    if (!this.options.prepareEnabled()) return;
+    const ids = this.options.ids(), index = ids.indexOf(this.options.active());
+    await Promise.all([ids[index - 1], ids[index + 1]].filter(Boolean).map(async id => {
+      try {
+        const preview = await this.options.prepare(id);
+        if (this.disposed || generation !== this.generation) { preview.destroy(); return; }
+        preview.element.style.visibility = 'hidden';
+        this.previews.set(id, preview);
+      } catch { /* Keep this direction unavailable until the next refresh. */ }
+    }));
+  }
+  private clearPreviews() {
+    for (const preview of this.previews.values()) preview.destroy();
+    this.previews.clear();
+  }
+  private reduced() { return matchMedia('(prefers-reduced-motion: reduce)').matches; }
+  private start = (event: TouchEvent) => {
+    if (event.touches.length !== 1) { this.cancel(); return; }
+    if (this.busy || !this.options.enabled()) return;
+    const target = event.target as Element;
+    if (target.closest('a, button, input, textarea, select, .bw, .iw')) return;
+    for (let el: Element | null = target; el && el !== this.options.scroller; el = el.parentElement) {
+      if (el.scrollWidth > el.clientWidth + 1 && /auto|scroll/.test(getComputedStyle(el).overflowX)) return;
+    }
+    const selection = document.getSelection();
+    if (selection && !selection.isCollapsed) return;
+    const point = event.touches[0], rect = this.options.scroller.getBoundingClientRect();
+    // The OS owns its screen-edge navigation gesture.
+    if (point.clientX < rect.left + 24 || point.clientX > rect.right - 24) return;
+    const ids = this.options.ids(), index = ids.indexOf(this.options.active());
+    if (ids.length < 2) return;
+    this.drag = { x: point.clientX, y: point.clientY, time: event.timeStamp, lastX: point.clientX, lastTime: event.timeStamp, velocity: 0, width: rect.width, axis: '', left: ids[index - 1], right: ids[index + 1] };
+  };
+  private move = (event: TouchEvent) => {
+    const d = this.drag;
+    if (!d || this.settling) return;
+    if (event.touches.length !== 1 || !this.options.enabled()) { this.cancel(); return; }
+    const point = event.touches[0], dx = point.clientX - d.x, dy = point.clientY - d.y;
+    if (!d.axis) {
+      // A held finger belongs to native selection, not navigation.
+      if (event.timeStamp - d.time > 280 || Math.abs(dy) > Math.max(10, Math.abs(dx) / 1.35)) { this.cancel(); return; }
+      if (Math.abs(dx) < 12 || Math.abs(dx) < Math.abs(dy) * 1.35) return;
+      const next = dx < 0 ? d.right : d.left;
+      if (next && !this.previews.has(next)) { this.cancel(); return; }
+      if (!event.cancelable) { this.cancel(); return; }
+      d.axis = 'x';
+      this.options.scroller.classList.add('paging');
+      this.options.scroller.style.willChange = 'translate';
+      for (const preview of this.previews.values()) {
+        preview.element.style.translate = `${this.offset + (preview === this.previews.get(d.left!) ? -d.width : d.width)}px 0`;
+        if (!this.reduced()) preview.element.style.visibility = 'visible';
+        preview.element.style.willChange = 'translate';
+      }
+    }
+    if (event.cancelable) event.preventDefault();
+    else { this.cancel(); return; }
+    const dt = event.timeStamp - d.lastTime;
+    if (dt > 0) d.velocity = (point.clientX - d.lastX) / dt;
+    d.lastX = point.clientX; d.lastTime = event.timeStamp;
+    const neighbor = dx < 0 ? d.right : d.left;
+    this.offset = neighbor && this.previews.has(neighbor) ? Math.max(-d.width, Math.min(d.width, dx)) : Math.sign(dx) * 64 * (1 - Math.exp(-Math.abs(dx) / 200));
+    if (!this.frame) this.frame = requestAnimationFrame(() => { this.frame = 0; this.draw(); });
+  };
+  private draw() {
+    const d = this.drag;
+    if (!d || this.reduced()) return;
+    this.options.scroller.style.translate = `${this.offset}px 0`;
+    for (const [id, preview] of this.previews) preview.element.style.translate = `${this.offset + (id === d.left ? -d.width : d.width)}px 0`;
+  }
+  private end = (event: TouchEvent) => {
+    const d = this.drag;
+    if (!d || this.settling) return;
+    if (event.touches.length || !d.axis) { this.cancel(); return; }
+    if (event.cancelable) event.preventDefault();
+    this.suppressClickUntil = performance.now() + 450;
+    // Ignore stale momentum if the user pauses before lifting their finger.
+    const velocity = event.timeStamp - d.lastTime < 100 ? d.velocity : 0;
+    const next = this.offset < 0 ? d.right : d.left;
+    const flick = Math.abs(this.offset) > 30 && Math.abs(velocity) > .45 && Math.sign(velocity) === Math.sign(this.offset);
+    const commit = next && this.previews.has(next) && (Math.abs(this.offset) > d.width * .27 || flick);
+    void this.settle(commit ? next : undefined, velocity * 1000);
+  };
+  private async settle(id: string | undefined, velocity: number) {
+    const d = this.drag!;
+    this.settling = true;
+    cancelAnimationFrame(this.frame); this.frame = 0;
+    const target = id ? (id === d.right ? -d.width : d.width) : 0;
+    if (!this.reduced()) await new Promise<void>(resolve => {
+      this.animationDone = resolve;
+      let previous = performance.now();
+      const started = previous;
+      const tick = (time: number) => {
+        const dt = Math.min(.025, (time - previous) / 1000); previous = time;
+        velocity += ((target - this.offset) * 520 - velocity * 44) * dt;
+        this.offset += velocity * dt;
+        this.draw();
+        if (time - started > 650 || (Math.abs(target - this.offset) < .3 && Math.abs(velocity) < 3)) {
+          this.offset = target; this.draw(); this.frame = 0; this.animationDone = undefined; resolve();
+        } else this.frame = requestAnimationFrame(tick);
+      };
+      this.frame = requestAnimationFrame(tick);
+    });
+    if (this.drag !== d || this.disposed) return;
+    if (id) {
+      // The fully rendered incoming preview covers storage/save latency.
+      try { await this.options.commit(id); } finally { this.reset(); }
+    } else this.reset();
+  }
+  private animationDone?: () => void;
+  private reset() {
+    cancelAnimationFrame(this.frame); this.frame = 0;
+    this.animationDone?.(); this.animationDone = undefined;
+    this.options.scroller.style.translate = '';
+    this.options.scroller.style.willChange = '';
+    this.options.scroller.classList.remove('paging');
+    for (const preview of this.previews.values()) {
+      preview.element.style.visibility = 'hidden';
+      preview.element.style.willChange = '';
+    }
+    this.drag = undefined; this.settling = false;
+    if (this.refreshAfter) { this.refreshAfter = false; void this.refresh(); }
+  }
+  private cancel = () => { this.reset(); };
+  private hidden = () => { if (document.hidden) this.cancel(); };
+  private click = (event: MouseEvent) => {
+    if (performance.now() < this.suppressClickUntil) { event.preventDefault(); event.stopImmediatePropagation(); }
+  };
+  destroy() {
+    this.disposed = true; this.generation++; this.reset(); this.clearPreviews();
+    const el = this.options.scroller;
+    el.removeEventListener('touchstart', this.start);
+    el.removeEventListener('touchmove', this.move);
+    el.removeEventListener('touchend', this.end);
+    el.removeEventListener('touchcancel', this.cancel);
+    el.removeEventListener('click', this.click, true);
+    el.removeEventListener('beforeinput', this.cancel, true);
+    window.removeEventListener('resize', this.cancel);
+    window.visualViewport?.removeEventListener('resize', this.cancel);
+    document.removeEventListener('visibilitychange', this.hidden);
+  }
+}

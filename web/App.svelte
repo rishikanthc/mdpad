@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, untrack } from 'svelte';
   import { loadZmd, OPT_ALL, type Heading, type Zmd } from './lib/zmd';
   import { Editor } from './lib/editor/editor';
   import { History } from './lib/editor/history';
@@ -7,6 +7,7 @@
   import * as store from './lib/store';
   import { canShareFile, downloadFile } from './lib/file-delivery';
   import Contents from './components/Contents.svelte';
+  import { TouchTabs } from './lib/navigation/touch-tabs';
   import { LiveInsertion } from './lib/dictation/live';
   import Dictation from './components/Dictation.svelte';
   import PwaStatus from './components/PwaStatus.svelte';
@@ -42,7 +43,7 @@
   let updateState = $state({ message: '', ready: false });
   let applyUpdate = $state<() => void>(() => {});
   async function prepareReload() {
-    if (!ready || busy || switching || previewing || dictating || !dictation?.canReload() || exportStatus || sharing || exportFile || pop === 'image' || keepingImages) return false;
+    if (!ready || busy || switching || touchTabs?.busy || previewing || dictating || !dictation?.canReload() || exportStatus || sharing || exportFile || pop === 'image' || keepingImages) return false;
     const id = tabs.active;
     const text = ed.value;
     // Flush actual edits, including an autosave already in flight. Do not write
@@ -67,6 +68,11 @@
   let help: HTMLDialogElement;
   let z: Zmd;
   let ed: Editor;
+  let touchTabs: TouchTabs | undefined;
+  $effect(() => {
+    void ready; void narrow; void tabs.active; void tabs.ids.join(','); void settings.raw;
+    untrack(() => { void touchTabs?.refresh(); });
+  });
   let dictation = $state<Dictation>();
   let dictating = $state(false);
   let liveDictation: { id: string; insertion: LiveInsertion } | undefined;
@@ -173,32 +179,35 @@
     if (switching || id === tabs.active || !tabs.ids.includes(id)) return;
     dictation?.endSession();
     liveDictation = undefined;
+    const hadFocus = document.activeElement === surface;
     switching = true;
     try {
       dirty = true; // keep the caret and scroll position of the tab being left
       await save();
+      if (dirty) return; // A failed save must never discard the open note.
+      let saved: store.Saved | null;
+      try { saved = await store.load(id); }
+      catch { toast('Could not open this note. Please try again.'); return; }
       histories.set(tabs.active, ed.swapHistory(new History()));
-      const saved = await store.load(id).catch(() => null);
       tabs.active = id;
       saveTabs();
       ed.load(saved?.text ?? '', saved?.sel ?? 0);
       ed.swapHistory(histories.get(id) ?? new History());
       histories.delete(id);
       refreshInfo();
-      ed.focus(false);
+      if (hadFocus || !matchMedia('(pointer: coarse)').matches) ed.focus(false);
       const top = saved?.scroll ?? 0;
       ed.scrollTop = top;
       requestAnimationFrame(() => (ed.scrollTop = top));
     } finally {
       switching = false;
-    }
-    const next = queued;
-    if (next) {
-      const done = queueResolve;
-      queued = null;
-      queueDone = queueResolve = null;
-      await switchTo(next);
-      done?.();
+      const next = queued;
+      if (next) {
+        const done = queueResolve;
+        queued = null;
+        queueDone = queueResolve = null;
+        try { await switchTo(next); } finally { done?.(); }
+      }
     }
   }
 
@@ -433,7 +442,7 @@
   }
 
   function onWheel(e: WheelEvent) {
-    if (sw || e.ctrlKey || !ready) return;
+    if (sw || touchTabs?.busy || e.ctrlKey || !ready) return;
     const k = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? innerHeight : 1;
     const dx = e.deltaX * k;
     const dy = e.deltaY * k;
@@ -476,7 +485,7 @@
   const mid = (t: TouchList) => ({ x: (t[0].clientX + t[1].clientX) / 2, y: (t[0].clientY + t[1].clientY) / 2 });
   function onTouchStart(e: TouchEvent) {
     typing = false;
-    touch = e.touches.length === 2 && (e.target as Element).closest('.scroll')
+    touch = !narrow && e.touches.length === 2 && (e.target as Element).closest('.scroll')
       ? { ...mid(e.touches), distance: Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY) }
       : null;
   }
@@ -820,6 +829,33 @@
         saveTabs();
       }
       refreshInfo();
+      touchTabs = new TouchTabs({
+        scroller,
+        prepareEnabled: () => ready && narrow,
+        enabled: () => ready && narrow && !busy && !switching && !pop && !showContents && !dictating && !slideAnim && ed.acceptingDictation,
+        ids: () => [...tabs.ids], active: () => tabs.active,
+        commit: switchTo,
+        prepare: async (id) => {
+          const saved = await store.load(id);
+          const parser = await loadZmd(wasm);
+          parser.init(OPT_ALL);
+          const page = scroller.cloneNode(false) as HTMLElement;
+          page.classList.remove('scroll');
+          page.classList.add('pager-preview');
+          page.setAttribute('aria-hidden', 'true'); page.inert = true;
+          page.style.visibility = 'hidden';
+          const root = document.createElement('div');
+          root.dataset.placeholder = 'Start writing…'; page.append(root);
+          scroller.after(page);
+          const preview = new Editor(root, parser, { scroller: page, image: imageSource });
+          root.contentEditable = 'false'; root.removeAttribute('role');
+          root.classList.replace('ed', 'preview-ed');
+          root.classList.toggle('raw', settings.raw);
+          preview.load(saved?.text ?? '', saved?.sel ?? 0);
+          preview.scrollTop = saved?.scroll ?? 0;
+          return { element: page, destroy: () => { preview.destroy(); page.remove(); } };
+        },
+      });
       ready = true;
       busy = false;
       if (!window.matchMedia('(pointer: coarse)').matches) ed.focus();
@@ -838,6 +874,7 @@
       window.removeEventListener('pagehide', save);
       window.removeEventListener('wheel', onSwitcherWheel, { capture: true });
       window.removeEventListener('blur', cancelSwitch);
+      touchTabs?.destroy();
       ed?.destroy();
     };
   });
@@ -1010,7 +1047,7 @@
       <tr><td><kbd>Alt I</kbd></td><td>Insert image (or drop, paste one)</td></tr>
       <tr><td><kbd>{M} S</kbd> <kbd>{M} ⇧ S</kbd></td><td>Save now, download .md</td></tr>
       <tr><td><kbd>Alt 1</kbd>…<kbd>9</kbd> <kbd>0</kbd></td><td>Go to tab 1…9, 10</td></tr>
-      <tr><td>Two-finger swipe ⟷</td><td>Next, previous tab</td></tr>
+      <tr><td>Swipe ⟷ (two fingers on trackpad)</td><td>Next, previous tab</td></tr>
       <tr><td>Hold middle button, move ↕</td><td>Flip through tabs; release to pick</td></tr>
       <tr><td><kbd>Alt N</kbd> <kbd>Alt W</kbd></td><td>New tab, close tab</td></tr>
       <tr><td><kbd>Alt T</kbd></td><td>Toggle theme</td></tr>
@@ -1022,9 +1059,12 @@
 </div>
 
 <style>
-  .workspace { position: fixed; top: var(--viewport-top, 0px); left: 0; width: 100%; height: var(--viewport-height, 100dvh); isolation: isolate; background: var(--bg); }
+  .workspace { position: fixed; top: var(--viewport-top, 0px); left: 0; width: 100%; height: var(--viewport-height, 100dvh); isolation: isolate; overflow: hidden; background: var(--bg); }
   .scroll { position: absolute; inset: 0; overflow: auto; overscroll-behavior: contain; overscroll-behavior-x: none; opacity: 0; transition: opacity 0.35s ease; }
   .scroll.ready { opacity: 1; }
+  :global(.pager-preview) { position: absolute; inset: 0; overflow: auto; pointer-events: none; z-index: 2; background: var(--bg); }
+  :global(.scroll.paging) { user-select: none; -webkit-user-select: none; }
+  :global(.scroll.paging .ed) { caret-color: transparent; }
 
   .progress {
     position: absolute; top: 0; left: 0; right: 0; height: 2px; z-index: 80;
@@ -1159,16 +1199,19 @@
     dialog form button { min-height: 44px; }
   }
   @media (max-width: 63.99rem) {
-    .scroll { top: var(--chrome-height); scroll-padding-block: 16px 40px; }
+    .scroll, :global(.pager-preview) { top: var(--chrome-height); bottom: var(--bottom-chrome); scroll-padding-block: 16px 32px; }
+    .workspace::after { content: ''; position: absolute; z-index: 30; left: 0; right: 0; bottom: 0; height: var(--bottom-chrome); background: var(--bg); pointer-events: none; }
     .tools {
-      top: calc(6px + env(safe-area-inset-top));
+      top: auto; bottom: calc(8px + env(safe-area-inset-bottom));
       right: max(8px, env(safe-area-inset-right));
       padding: 0; background: var(--bg);
     }
     .anchor { position: static; }
-    .pop { top: 100%; right: 0; min-width: 0; width: min(340px, calc(100vw - 24px - env(safe-area-inset-left) - env(safe-area-inset-right))); max-height: calc(var(--viewport-height, 100dvh) - var(--chrome-height) - 12px); }
+    .pop { top: auto; bottom: calc(100% + 10px); right: 0; min-width: 0; width: min(340px, calc(100vw - 24px - env(safe-area-inset-left) - env(safe-area-inset-right))); max-height: calc(var(--viewport-height, 100dvh) - var(--bottom-chrome) - var(--chrome-height) - 16px); }
     .pop.image { width: min(340px, calc(100vw - 24px - env(safe-area-inset-left) - env(safe-area-inset-right))); }
-    .count { font-size: 11px; right: max(12px, env(safe-area-inset-right)); background: var(--bg); padding: 3px 6px; border-radius: 4px; }
+    .count { bottom: calc(var(--bottom-chrome) + 6px); font-size: 10px; right: max(12px, env(safe-area-inset-right)); background: var(--bg); padding: 3px 6px; border-radius: 4px; }
+    .export-notice { bottom: calc(var(--bottom-chrome) + 12px); }
+    .toast { bottom: calc(var(--bottom-chrome) + 12px); }
     dialog { padding: 16px; }
     dialog table { width: 100%; table-layout: fixed; }
     dialog td { overflow-wrap: anywhere; padding: 6px 4px; }

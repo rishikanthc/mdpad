@@ -225,7 +225,7 @@
   .contents.narrow {
     left: 0;
     top: var(--chrome-height);
-    bottom: 0;
+    bottom: var(--bottom-chrome, 0px);
     width: min(300px, 85vw);
     overflow-y: auto;
     padding: 20px max(1.2rem, env(safe-area-inset-left)) max(24px, env(safe-area-inset-bottom));

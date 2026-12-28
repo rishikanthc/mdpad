@@ -209,6 +209,6 @@ svg.i { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-widt
 
 :root { --chrome-height: calc(70px + env(safe-area-inset-top)); }
 @media (max-width: 63.99rem) {
-  :root { --chrome-height: calc(60px + env(safe-area-inset-top)); }
+  :root { --chrome-height: calc(8px + env(safe-area-inset-top)); --bottom-chrome: calc(60px + env(safe-area-inset-bottom)); }
 }
 button { touch-action: manipulation; }

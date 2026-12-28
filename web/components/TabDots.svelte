@@ -180,10 +180,10 @@
     .new svg { width: 16px; height: 16px; }
   }
   @media (max-width: 63.99rem) {
-    .tabs { top: calc(6px + env(safe-area-inset-top)); left: max(8px, env(safe-area-inset-left)); right: calc(306px + env(safe-area-inset-right)); max-width: none; }
+    .tabs { top: auto; bottom: calc(8px + env(safe-area-inset-bottom)); left: max(8px, env(safe-area-inset-left)); right: calc(338px + env(safe-area-inset-right)); max-width: none; }
   }
   @media (max-width: 40rem) {
-    .tabs { right: calc(112px + env(safe-area-inset-right)); }
+    .tabs { right: calc(156px + env(safe-area-inset-right)); }
   }
   @media (prefers-reduced-motion: reduce) {
     .dot i, .new, .tip { transition: none; }

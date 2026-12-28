@@ -3,7 +3,7 @@
    in the text but are drawn over. Nothing here may add or remove text.
    Colours and fonts come from app.css (Flexoki, Geist). */
 
-.ed {
+:is(.ed, .preview-ed) {
   --size: var(--text-size, 17px);
   position: relative;
   min-height: 100%;
@@ -35,25 +35,25 @@
   tab-size: 4;
   text-rendering: optimizeLegibility;
 }
-.ed ::selection { background: var(--sel); }
+:is(.ed, .preview-ed) ::selection { background: var(--sel); }
 /* While the mouse is down the caret hides: it shows once its markup is
    revealed, where it ends up (editor.ts, onPressEnd). */
-.ed.press { caret-color: transparent; }
+:is(.ed, .preview-ed).press { caret-color: transparent; }
 /* Light text on a dark page looks heavier: body text a little lighter there. */
-:root[data-theme='dark'] .ed { font-weight: var(--text-wght-dark, 380); }
+:root[data-theme='dark'] :is(.ed, .preview-ed) { font-weight: var(--text-wght-dark, 380); }
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme='light']) .ed { font-weight: var(--text-wght-dark, 380); }
+  :root:not([data-theme='light']) :is(.ed, .preview-ed) { font-weight: var(--text-wght-dark, 380); }
 }
 /* On 1× screens a little heavier, so the soft text colour doesn't go faint. */
 @media (max-resolution: 1.49dppx), (-webkit-max-device-pixel-ratio: 1.49) {
-  .ed { font-weight: var(--text-wght-lo, 415); }
-  :root[data-theme='dark'] .ed { font-weight: var(--text-wght-dark-lo, 395); }
+  :is(.ed, .preview-ed) { font-weight: var(--text-wght-lo, 415); }
+  :root[data-theme='dark'] :is(.ed, .preview-ed) { font-weight: var(--text-wght-dark-lo, 395); }
 }
 @media (max-resolution: 1.49dppx) and (prefers-color-scheme: dark), (-webkit-max-device-pixel-ratio: 1.49) and (prefers-color-scheme: dark) {
-  :root:not([data-theme='light']) .ed { font-weight: var(--text-wght-dark-lo, 395); }
+  :root:not([data-theme='light']) :is(.ed, .preview-ed) { font-weight: var(--text-wght-dark-lo, 395); }
 }
 
-.ed.empty::before {
+:is(.ed, .preview-ed).empty::before {
   content: attr(data-placeholder);
   position: absolute;
   left: var(--gutter);
@@ -80,7 +80,7 @@
   letter-spacing: 0;
 }
 .el.on > .mk, .ln.on .lm,
-.ed.raw .mk, .ed.raw .lm { display: inline; }
+:is(.ed, .preview-ed).raw .mk, :is(.ed, .preview-ed).raw .lm { display: inline; }
 
 /* ---- inline ---- */
 .strong { font-weight: var(--w-strong, 620); color: var(--tx-strong); }
@@ -106,8 +106,8 @@
 }
 .el.wiki:not(.on) { text-decoration-style: dotted; }
 .url { color: var(--tx-3); font-size: 0.9em; }
-.ed .fn { color: var(--link); }
-.ed .fn:not(.on) { vertical-align: super; font-size: 0.7em; line-height: 0; }
+:is(.ed, .preview-ed) .fn { color: var(--link); }
+:is(.ed, .preview-ed) .fn:not(.on) { vertical-align: super; font-size: 0.7em; line-height: 0; }
 .math { font-family: var(--serif); font-style: italic; color: var(--magenta); letter-spacing: 0; }
 .html, .ent { color: var(--yellow); }
 .html { font-family: var(--mono); font-size: 0.84em; }
@@ -135,8 +135,8 @@
 }
 .ln.fd:not(.on) .fnl::before { content: '['; }
 .ln.fd:not(.on) .fnl::after { content: ']'; }
-.ln.fd.on .fnl, .ed.raw .ln.fd .fnl { min-width: 0; padding-right: 0; }
-.ed.raw .ln.fd .fnl::before, .ed.raw .ln.fd .fnl::after { content: none; }
+.ln.fd.on .fnl, :is(.ed, .preview-ed).raw .ln.fd .fnl { min-width: 0; padding-right: 0; }
+:is(.ed, .preview-ed).raw .ln.fd .fnl::before, :is(.ed, .preview-ed).raw .ln.fd .fnl::after { content: none; }
 .seg:not(:has(> .ln.fd:first-child)) + .seg > .ln.fd:first-child {
   position: relative;
   margin-top: 1.2em;
@@ -160,10 +160,10 @@
 
 /* An image shows itself after its source; the source shows on the caret. */
 .el.img:not(.on) { display: none; }
-.ed.raw .el.img { display: inline; }
+:is(.ed, .preview-ed).raw .el.img { display: inline; }
 .iw { display: block; margin: 6px 0 10px; user-select: none; }
 .iw img { display: block; max-width: 100%; max-height: 520px; border-radius: 8px; }
-.ed.raw .iw { display: none; }
+:is(.ed, .preview-ed).raw .iw { display: none; }
 /* Kept in the browser but gone (or a link that doesn't load): a frame
    with its alt text. */
 .iw img.missing {
@@ -180,7 +180,7 @@
    own size up to the column's width; `{.wide}` breaks it out, centred under
    the column, up to --bleed. Its source shows above it on the caret. */
 @media (min-width: 64rem) {
-  .ed { --bleed: min(72rem, calc(100vw - 10rem)); }
+  :is(.ed, .preview-ed) { --bleed: min(72rem, calc(100vw - 10rem)); }
 }
 .ln.fg { text-align: center; }
 .ln.fg .iw { margin: 0.5em 0 0.35em; }
@@ -197,7 +197,7 @@
    line after it: it speaks for the next block, which keeps its usual room. */
 .ln.al:not(.on) { font-size: 0; line-height: 0; min-height: 0; }
 .seg:has(> .ln.al:first-child) > .ln.bl:not(.on) { line-height: 0; min-height: 0; font-size: 0; }
-.ed.raw .ln.al, .ed.raw .seg:has(> .ln.al:first-child) > .ln.bl { font-size: inherit; line-height: inherit; min-height: 1lh; }
+:is(.ed, .preview-ed).raw .ln.al, :is(.ed, .preview-ed).raw .seg:has(> .ln.al:first-child) > .ln.bl { font-size: inherit; line-height: inherit; min-height: 1lh; }
 
 /* Captions: small, in the heading face, in the text column, numbered
    ("Figure 2.", "Table 1.") off the caret, where `: ` shows instead. */
@@ -216,7 +216,7 @@
   color: var(--tx-strong);
 }
 .ln.tc[data-n]:not(.on)::before { content: 'Table ' attr(data-n) '.\00a0'; }
-.ed.raw .ln.cap::before { content: none !important; }
+:is(.ed, .preview-ed).raw .ln.cap::before { content: none !important; }
 /* Cross-references: `[@fig-x]` reads "Figure 2" (the label from the
    editor) off the caret, in the link colour; the source shows on it. One
    that names no numbered figure or table stays as written. */
@@ -224,8 +224,8 @@
 .el.xref[data-label]:not(.on) > :is(.mk, .xt) { display: none; }
 .el.xref:not([data-label]) > .mk { display: inline; }
 .el.xref[data-label]:not(.on)::after { content: attr(data-label); }
-.ed.raw .el.xref > :is(.mk, .xt) { display: inline !important; }
-.ed.raw .el.xref::after { content: none !important; }
+:is(.ed, .preview-ed).raw .el.xref > :is(.mk, .xt) { display: inline !important; }
+:is(.ed, .preview-ed).raw .el.xref::after { content: none !important; }
 /* A labelled display equation: its number at the right, as "(2)". */
 .bw.eq { position: relative; }
 .bw.eq[data-n]::after {
@@ -238,7 +238,7 @@
   font-variant-numeric: lining-nums;
   color: var(--tx-2);
 }
-.ed.raw .ln.cap { font: inherit; color: inherit; }
+:is(.ed, .preview-ed).raw .ln.cap { font: inherit; color: inherit; }
 
 /* Dragging an image over the note: where it will go. */
 .drop-mark {
@@ -338,9 +338,9 @@
 .ln.done .strong { color: inherit; }
 /* On the caret's line a task shows its source (`- [ ]`), like other markup,
    so the caret isn't walking through invisible text. */
-.ed.raw .bu, .ed.raw .tk,
+:is(.ed, .preview-ed).raw .bu, :is(.ed, .preview-ed).raw .tk,
 .ln.on .bu:has(+ .tk), .ln.on .tk { color: var(--mk); }
-.ed.raw .bu::before, .ed.raw .tk::before, .ed.raw .tk::after,
+:is(.ed, .preview-ed).raw .bu::before, :is(.ed, .preview-ed).raw .tk::before, :is(.ed, .preview-ed).raw .tk::after,
 .ln.on .tk::before, .ln.on .tk::after { content: none; }
 .ln.on .tk { min-width: 0; }
 
@@ -361,8 +361,8 @@
 .c3 > .cm::before { content: 'Important'; }
 .c4 > .cm::before { content: 'Warning'; }
 .c5 > .cm::before { content: 'Caution'; }
-.ln.on > .cm::before, .ed.raw .cm::before { content: none; }
-.ed.raw .cm { font-size: inherit; }
+.ln.on > .cm::before, :is(.ed, .preview-ed).raw .cm::before { content: none; }
+:is(.ed, .preview-ed).raw .cm { font-size: inherit; }
 .cm { color: var(--mk); }
 
 /* ---- code, math, frontmatter, raw HTML ---- */
@@ -379,7 +379,7 @@
 /* Away from the caret a fence shows only its language. */
 .seg:not(.on) > .cb.fence { color: transparent; font-size: 0.7em; }
 .seg:not(.on) > .cb.fence .info { color: var(--tx-3); font-size: 1.1em; }
-.ed.raw .cb.fence { color: var(--mk); font-size: 0.82em; }
+:is(.ed, .preview-ed).raw .cb.fence { color: var(--mk); font-size: 0.82em; }
 .mb { color: var(--magenta); }
 .fm { color: var(--tx-2); background: var(--bg-2); padding: 0 16px; }
 .fm:first-child { border-top-left-radius: 8px; border-top-right-radius: 8px; }
@@ -397,7 +397,7 @@
 .hl-a { color: var(--yellow); }
 .hl-i { color: var(--green); }
 .hl-d { color: var(--red); }
-.ed.raw [class^='hl-'] { color: inherit; font-style: inherit; }
+:is(.ed, .preview-ed).raw [class^='hl-'] { color: inherit; font-style: inherit; }
 .ld { color: var(--tx-2); }
 
 /* ---- tables: aligned source on the caret, rendered otherwise ---- */
@@ -418,10 +418,10 @@
    code doesn't parse, the code shows). */
 .bw.dg { text-align: center; padding: 0.4em 0; }
 .bw.dg:not(:has(> .dgv)) { display: none !important; }
-.ed:not(.raw) .sw:not(.on):has(> .bw.dg > .dgv) > .ln.cb { display: none; }
+:is(.ed, .preview-ed):not(.raw) .sw:not(.on):has(> .bw.dg > .dgv) > .ln.cb { display: none; }
 .dgv svg { max-width: 100%; height: auto; }
-.ed.raw .sw > .bw { display: none; }
-.ed.raw .sw > .ln.tb, .ed.raw .sw > .ln.mb, .ed.raw .sw > .ln.cb { display: block; }
+:is(.ed, .preview-ed).raw .sw > .bw { display: none; }
+:is(.ed, .preview-ed).raw .sw > .ln.tb, :is(.ed, .preview-ed).raw .sw > .ln.mb, :is(.ed, .preview-ed).raw .sw > .ln.cb { display: block; }
 .bw table {
   border-collapse: separate;
   border-spacing: 0;
@@ -463,11 +463,11 @@
 /* Inline math: rendered after its source once KaTeX is in; the source shows
    on the caret. */
 .mw { display: none; user-select: none; cursor: text; }
-.ed.kx .mw { display: inline; }
-.ed.kx .el.math:not(.on) { display: none; }
-.ed.kx .el.math.on + .mw { display: none; }
-.ed.raw .mw, .sw.on .mw { display: none !important; }
-.ed.raw .el.math, .sw.on .el.math { display: inline !important; }
+:is(.ed, .preview-ed).kx .mw { display: inline; }
+:is(.ed, .preview-ed).kx .el.math:not(.on) { display: none; }
+:is(.ed, .preview-ed).kx .el.math.on + .mw { display: none; }
+:is(.ed, .preview-ed).raw .mw, .sw.on .mw { display: none !important; }
+:is(.ed, .preview-ed).raw .el.math, .sw.on .el.math { display: inline !important; }
 .mw .katex { font-size: 1.08em; color: var(--tx); }
 .bw code { font-family: var(--mono); font-size: 0.88em; background: var(--bg-2); border: 1px solid var(--ui); padding: 0.05em 0.3em; border-radius: 5px; }
 .bw a { color: var(--link); text-decoration: none; }
@@ -475,7 +475,7 @@
 
 /* ---- rules ---- */
 .ln.hr:not(.on) { background: linear-gradient(var(--tx-3), var(--tx-3)) center / 100% 1px no-repeat; }
-.ed.raw .ln.hr { background: none; }
+:is(.ed, .preview-ed).raw .ln.hr { background: none; }
 
 /* ---- long notes: off-screen chunks skip layout and paint ---- */
 .chunk { content-visibility: auto; contain-intrinsic-size: auto 1200px; padding-inline: var(--gutter); }
@@ -504,22 +504,22 @@
    on: otherwise Safari promotes a block to a layer when its fade starts and
    drops it when it ends, and large text (an h1) visibly blurs, then snaps
    back. */
-.ed.focus .seg { transition: opacity 0.25s ease; will-change: opacity; }
-.ed.focus.focused .seg:not(.on) { opacity: 0.28; }
+:is(.ed, .preview-ed).focus .seg { transition: opacity 0.25s ease; will-change: opacity; }
+:is(.ed, .preview-ed).focus.focused .seg:not(.on) { opacity: 0.28; }
 
 /* ---- typewriter scrolling: room for the first line to reach 40% ---- */
-.ed.tw { padding-top: 40vh; padding-bottom: 60vh; }
+:is(.ed, .preview-ed).tw { padding-top: 40vh; padding-bottom: 60vh; }
 
 /* ---- interactive things point ---- */
-.el.link:not(.on), .el.wiki:not(.on), .ed .fn:not(.on), .el.xref[data-label]:not(.on), .el.img, .iw, .tk { cursor: pointer; }
+.el.link:not(.on), .el.wiki:not(.on), :is(.ed, .preview-ed) .fn:not(.on), .el.xref[data-label]:not(.on), .el.img, .iw, .tk { cursor: pointer; }
 
 /* Keep prose fluid and contain wide source/preview content within the note. */
-.ed { overflow-wrap: anywhere; }
+:is(.ed, .preview-ed) { overflow-wrap: anywhere; }
 .bw.t { overflow-x: auto; }
 .bw th { overflow-wrap: anywhere; }
 .iw img.missing { min-width: min(12em, 100%); }
 @media (max-width: 63.99rem) {
-  .ed {
+  :is(.ed, .preview-ed) {
     --gutter: max(clamp(16px, 4vw, 32px), calc((100% - var(--measure)) / 2), env(safe-area-inset-left), env(safe-area-inset-right));
     padding-top: 24px;
     padding-bottom: max(35dvh, 80px + env(safe-area-inset-bottom));
@@ -528,5 +528,5 @@
 }
 
 @media (min-width: 64rem) and (pointer: coarse) {
-  .ed { padding-top: calc(var(--chrome-height) + 24px); }
+  :is(.ed, .preview-ed) { padding-top: calc(var(--chrome-height) + 24px); }
 }

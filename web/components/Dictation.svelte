@@ -380,6 +380,7 @@
   .primary:hover { background: color-mix(in srgb, var(--cyan) 85%, var(--tx)); }
   @keyframes arrive { from { opacity: 0; transform: translateY(12px) scale(.97); } to { opacity: 1; transform: none; } }
   @keyframes ripple { to { transform: scaleY(.35); opacity: .4; } }
-  @media (max-width: 40rem) { .dictation { right: 12px; bottom: max(34px, env(safe-area-inset-bottom)); } button { min-height: 44px; } }
+  @media (max-width: 63.99rem) { .dictation { bottom: calc(var(--bottom-chrome) + 28px); } }
+  @media (max-width: 40rem) { .dictation { right: 12px; } button { min-height: 44px; } }
   @media (prefers-reduced-motion: reduce) { .dictation, .voice-dot::after, .orbit i { animation: none; } .signal i, progress::-webkit-progress-value { transition: none; } .voice-dot { transition: none; transform: none; } }
 </style>

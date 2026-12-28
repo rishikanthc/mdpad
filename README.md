@@ -104,7 +104,7 @@ persistent storage where the browser supports it, but does not provide a backup.
 
 ## Editing
 
-- Use the dots at the top left to switch notes, or swipe horizontally.
+- Use the dots to switch notes, or swipe horizontally. On mobile, tabs and tools sit at the bottom for one-handed use; swipe a note with one finger to move between tabs. Trackpads use two fingers.
 - `Alt+N` opens a note; `Alt+W` closes it. `Alt+1` through `Alt+9` select a
   note, and `Alt+0` selects the tenth.
 - `Alt+R` opens opt-in dictation, then starts/stops recording once enabled.
