@@ -533,3 +533,7 @@
 @media (min-width: 64rem) and (pointer: coarse) {
   :is(.ed, .preview-ed) { padding-top: calc(var(--chrome-height) + 24px); }
 }
+
+/* The app's compact handle remains available when system scrollbars hide. */
+:is(.sw:has(> .tb), .bw.t) { scrollbar-width: none; }
+:is(.sw:has(> .tb), .bw.t)::-webkit-scrollbar { display: none; }

@@ -1,24 +1,42 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  let { ids, active, names, onpick, onnew, ondismiss }: {
-    ids: string[]; active: string; names: Record<string, string>;
+  let { ids, active, names, anchor, onpick, onnew, ondismiss }: {
+    ids: string[]; active: string; names: Record<string, string>; anchor?: HTMLElement;
     onpick: (id: string) => Promise<void>; onnew: () => Promise<void>; ondismiss: () => void;
   } = $props();
   let dialog: HTMLDialogElement;
   let query = $state('');
   let working = $state(false);
+  let picked = false;
   const positions = $derived(new Map(ids.map((id, i) => [id, i + 1])));
   const matches = $derived(ids.filter((id, i) => `${names[id] || 'Untitled'} ${i + 1}`.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase())));
-  onMount(() => { dialog.showModal(); return () => dialog.close(); });
+  let anchored = $state(false);
+  let left = $state(16);
+  let top = $state(58);
+  onMount(() => {
+    const position = () => {
+      anchored = matchMedia('(min-width: 64rem)').matches && !!anchor?.isConnected;
+      if (!anchored || !anchor) return;
+      const rect = anchor.getBoundingClientRect();
+      left = Math.max(12, Math.min(rect.left, window.innerWidth - 372));
+      top = rect.bottom + 8;
+    };
+    position();
+    dialog.showModal();
+    window.addEventListener('resize', position);
+    const observer = new ResizeObserver(position);
+    if (anchor) observer.observe(anchor);
+    return () => { observer.disconnect(); window.removeEventListener('resize', position); dialog.close(); };
+  });
   async function pick(id?: string) {
     if (working) return;
     working = true;
-    try { if (id) await onpick(id); else await onnew(); dialog.close(); }
+    try { if (id) await onpick(id); else await onnew(); picked = true; dialog.close(); }
     finally { working = false; }
   }
 </script>
 
-<dialog bind:this={dialog} class="tab-browser" aria-labelledby="tabs-title" onclose={ondismiss} onclick={e => { if (e.target === dialog) { const r = dialog.getBoundingClientRect(); if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) dialog.close(); } }}>
+<dialog bind:this={dialog} class="tab-browser" class:anchored style:--anchor-left={`${left}px`} style:--anchor-top={`${top}px`} aria-labelledby="tabs-title" onclose={() => { ondismiss(); if (anchored && !picked) requestAnimationFrame(() => anchor?.focus({preventScroll: true})); }} onclick={e => { if (e.target === dialog) { const r = dialog.getBoundingClientRect(); if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) dialog.close(); } }}>
   <header>
     <div><p class="eyebrow">YOUR WORKSPACE</p><h2 id="tabs-title">Notes <span>{ids.length}</span></h2></div>
     <button class="close" aria-label="Close tab browser" onclick={() => dialog.close()}><svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
@@ -42,6 +60,19 @@
   .tab-browser { box-sizing: border-box; width: min(620px, calc(100vw - 32px)); max-height: min(780px, calc(var(--viewport-height, 100dvh) - 40px)); padding: 0; border: 1px solid var(--ui-2); border-radius: 24px; background: var(--bg); color: var(--tx); box-shadow: 0 24px 100px #0003; overflow: hidden; font-family: var(--sans); }
   .tab-browser[open] { display: flex; flex-direction: column; animation: arrive .22s cubic-bezier(.2,.8,.2,1); }
   .tab-browser::backdrop { background: #100f0f55; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+  .tab-browser.anchored { position: fixed; inset: var(--anchor-top) auto auto var(--anchor-left); margin: 0; width: 360px; max-height: min(560px, calc(100dvh - var(--anchor-top) - 16px)); border-radius: 14px; box-shadow: 0 12px 40px #0002; transform-origin: top left; }
+  .tab-browser.anchored::backdrop { background: transparent; backdrop-filter: none; -webkit-backdrop-filter: none; }
+  .anchored header { padding: 12px 14px 8px; }
+  .anchored .eyebrow { display: none; }
+  .anchored h2 { font-size: 18px; }
+  .anchored .close { width: 30px; height: 30px; }
+  .anchored .search { margin: 0 14px 8px; padding: 0 10px; border-radius: 8px; }
+  .anchored input { height: 34px; font-size: 13px; }
+  .anchored .notes { padding: 2px 8px 8px; }
+  .anchored .note { min-height: 38px; gap: 8px; padding: 6px 8px; border-radius: 7px; }
+  .anchored .title { font-size: 13px; }
+  .anchored footer { padding: 8px 14px; }
+  .anchored .create { min-height: 32px; padding: 0 10px; border-radius: 7px; }
   header { display: flex; align-items: center; justify-content: space-between; padding: 20px 24px 14px; }
   .eyebrow { margin: 0 0 5px; font-size: 10px; letter-spacing: .14em; color: var(--tx-2); }
   h2 { margin: 0; font-size: 24px; font-weight: 500; letter-spacing: -.04em; } h2 span { font-size: 14px; color: var(--tx-2); margin-left: 8px; letter-spacing: 0; }

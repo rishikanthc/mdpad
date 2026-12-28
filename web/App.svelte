@@ -14,6 +14,7 @@
   import Dictation from './components/Dictation.svelte';
   import PwaStatus from './components/PwaStatus.svelte';
   import TabBrowser from './components/TabBrowser.svelte';
+  import TableScrollbar from './components/TableScrollbar.svelte';
   import TabDots from './components/TabDots.svelte';
   import TabSwitcher from './components/TabSwitcher.svelte';
   import welcome from './welcome.md?raw';
@@ -34,7 +35,11 @@
   let settings = $state(store.loadSettings());
   let outline = $state<Heading[]>([]);
   let browsingTabs = $state(false);
-  function browseTabs() { pop = ''; drawer = false; browsingTabs = true; }
+  let tabsAnchor = $state<HTMLElement>();
+  function browseTabs() {
+    tabsAnchor = document.querySelector<HTMLElement>('.tabs .browse') ?? undefined;
+    pop = ''; drawer = false; browsingTabs = true;
+  }
   let pop = $state<'' | 'copy' | 'more' | 'image'>('');
   let toolbarWidth = $state(0);
   let toastMsg = $state('');
@@ -70,7 +75,7 @@
   const NARROW = '(max-width: 63.99rem)';
   let narrow = $state(window.matchMedia(NARROW).matches);
 
-  let surface: HTMLDivElement;
+  let surface = $state() as HTMLDivElement;
   let scroller = $state() as HTMLElement;
   let help: HTMLDialogElement;
   let z: Zmd;
@@ -929,7 +934,7 @@
 {/if}
 
 {#if browsingTabs}
-  <TabBrowser ids={tabs.ids} active={tabs.active} names={tabs.names} onpick={switchTo} onnew={newTab} ondismiss={() => browsingTabs = false} />
+  <TabBrowser anchor={tabsAnchor} ids={tabs.ids} active={tabs.active} names={tabs.names} onpick={switchTo} onnew={newTab} ondismiss={() => browsingTabs = false} />
 {/if}
 
 <nav bind:clientWidth={toolbarWidth} class="tools" class:ready class:hush={typing && !pop && !dictating} aria-label="Tools">
@@ -1043,8 +1048,10 @@
 {/if}
 
 <div class="scroll" class:ready bind:this={scroller}>
-  <div bind:this={surface} data-placeholder="Start writing…" aria-label="Note"></div>
+  <div id="note-editor" bind:this={surface} data-placeholder="Start writing…" aria-label="Note"></div>
 </div>
+
+{#if ready}<TableScrollbar root={surface} {scroller} />{/if}
 
 <div class="count" class:ready class:hush={typing} aria-live="off">{stats.words.toLocaleString()} {stats.words === 1 ? 'word' : 'words'} · {stats.chars.toLocaleString()} {stats.chars === 1 ? 'char' : 'chars'}</div>
 

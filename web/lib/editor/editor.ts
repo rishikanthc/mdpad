@@ -794,11 +794,16 @@ export class Editor {
     this.reveal(Math.min(s[0], s[1]), Math.max(s[0], s[1]));
   };
 
-  private onBlur = () => {
+  private onBlur = (event: FocusEvent) => {
     this.root.classList.remove('focused', 'press');
     this.pointerDown = false;
     this.hist.break();
-    this.clearActive();
+    const next = event.relatedTarget;
+    if (next instanceof HTMLElement && next.hasAttribute('data-editor-scrollbar')) {
+      // Keyboard access to a table's scrollbar must not replace its source
+      // with the rendered table underneath the user mid-scroll.
+      next.addEventListener('blur', () => this.clearActive(), { once: true });
+    } else this.clearActive();
   };
 
   private current(): Sel {
