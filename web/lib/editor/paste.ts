@@ -47,6 +47,28 @@ export function smartPaste(plain: string, html: string, cx: PasteContext): strin
   return plain;
 }
 
+/** Leave the caret outside a completed diagram at the end of a paste. */
+export function finishDiagramPaste(markdown: string): string {
+  let open: { marker: string; size: number; diagram: boolean } | undefined;
+  let diagramEnd = -1;
+  let offset = 0;
+  for (const line of markdown.split('\n')) {
+    const match = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(line);
+    if (match) {
+      const [, marker, info] = match;
+      if (!open) {
+        open = { marker: marker[0], size: marker.length, diagram: info.trim() === 'mermaid' };
+      } else if (marker[0] === open.marker && marker.length >= open.size && !info.trim()) {
+        if (open.diagram) diagramEnd = offset + line.length;
+        open = undefined;
+      }
+    }
+    offset += line.length + 1;
+  }
+  if (open || diagramEnd < 0 || markdown.slice(diagramEnd).trim() || markdown.endsWith('\n\n')) return markdown;
+  return markdown + (markdown.endsWith('\n') ? '\n' : '\n\n');
+}
+
 // ---- code ----
 
 function fence(code: string, lang: string, midLine: boolean): string {

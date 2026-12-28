@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { version } from '../package.json';
+  const buildVersion = document.querySelector<HTMLMetaElement>('meta[name="mdpad-version"]')?.content;
   import { onMount, untrack } from 'svelte';
   import { loadZmd, OPT_ALL, type Heading, type Zmd } from './lib/zmd';
   import { Editor } from './lib/editor/editor';
@@ -922,7 +924,7 @@
 {/if}
 
 {#if ready}
-  <Dictation bind:this={dictation} capture={captureDictation} insert={insertDictation} focus={() => ed?.focus(false)} onactive={(active) => { dictating = active; if (active) typing = false; }} />
+  <Dictation notify={toast} bind:this={dictation} capture={captureDictation} insert={insertDictation} focus={() => ed?.focus(false)} onactive={(active) => { dictating = active; if (active) typing = false; }} />
 {/if}
 
 {#if browsingTabs}
@@ -1027,6 +1029,7 @@
       <button role="menuitem" onclick={() => { pop = ''; help.showModal(); }}>Keyboard shortcuts</button>
       <hr />
       <a role="menuitem" href="./about/" target="_blank" rel="noopener">About mdpad <span aria-hidden="true">↗</span></a>
+      <div class="app-version" title={buildVersion ? `Build ${buildVersion}` : 'Development build'}>mdpad v{version} · {buildVersion ? buildVersion.slice(0, 8) : 'dev'}</div>
       <PwaStatus {prepareReload} bind:updateState bind:applyUpdate />
     </div>
   </div>
@@ -1218,6 +1221,7 @@
   .export-notice button:disabled { opacity: .5; cursor: default; }
   .export-notice button:focus-visible { outline: 2px solid var(--tx); outline-offset: 3px; }
   .export-notice button { appearance: none; background: transparent; border: 0; font: inherit; cursor: pointer; flex-shrink: 0; padding: 6px; color: var(--tx); text-decoration: underline; text-underline-offset: 3px; }
+  .app-version { padding: 8px 12px; color: var(--tx-3); font: 11px var(--mono); user-select: text; }
   .toast {
     position: absolute; left: 50%; bottom: 28px; transform: translateX(-50%); z-index: 50;
     padding: 8px 14px; border-radius: 9px; background: var(--tx-strong); color: var(--bg); font-size: 13px; box-shadow: var(--shadow);

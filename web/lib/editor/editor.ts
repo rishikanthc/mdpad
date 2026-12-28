@@ -18,7 +18,7 @@ import type { Change, Segment, Zmd } from '../zmd';
 import * as cmd from './commands';
 import { History, type Kind, type Sel } from './history';
 import { diagrams, sanitize, showImages, typeset, type ImageSource } from './widgets';
-import { smartPaste } from './paste';
+import { finishDiagramPaste, smartPaste } from './paste';
 
 export interface EditorOptions {
   /** The element that scrolls (defaults to the surface's parent). */
@@ -1153,7 +1153,8 @@ export class Editor {
     const line = this.segs[si] && this.lineAt(this.segs[si], a - this.start(si));
     const inCode = !!line && /\b(cb|mb|fm|hb)\b/.test(line.className);
     const ls = this.text.lastIndexOf('\n', a - 1) + 1;
-    const md = smartPaste(plain, html, { selected: this.text.slice(a, b), inCode, midLine: this.text.slice(ls, a).trim() !== '', lang });
+    let md = smartPaste(plain, html, { selected: this.text.slice(a, b), inCode, midLine: this.text.slice(ls, a).trim() !== '', lang });
+    if (!inCode) md = finishDiagramPaste(md);
     if (!md && a === b) return;
     this.hist.break();
     this.replace(a, b, md);

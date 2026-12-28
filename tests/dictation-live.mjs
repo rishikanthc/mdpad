@@ -78,6 +78,18 @@ try {
   await page.evaluate(() => window.mdpad.ed.redo()); assert.equal(await value(), 'Keep. One two three');
   console.log('PASS streaming revisions coalesce into one undo/redo edit');
 
+  const beforeSilence = await value();
+  await page.keyboard.press('Alt+r');
+  await page.getByRole('button', { name: 'Stop dictation' }).waitFor();
+  await page.keyboard.press('Alt+r');
+  await page.locator('.toast').filter({hasText: /^No speech detected$/}).waitFor();
+  assert.equal(await page.locator('.dictation').count(), 0, 'silence dismisses the dictation panel');
+  assert.equal(await page.getByRole('button', { name: 'Start dictation', exact: true }).count(), 0);
+  assert.equal(await page.evaluate(() => window.micTrack.readyState), 'ended');
+  assert.equal(await value(), beforeSilence);
+  await page.locator('.toast').waitFor({state:'hidden'});
+  console.log('PASS silence shows only a temporary toast and stops microphone capture');
+
   await page.keyboard.press('Alt+r');
   await page.getByRole('button', { name: 'Stop dictation' }).waitFor();
   await say('Remove this');

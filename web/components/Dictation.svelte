@@ -3,11 +3,12 @@
   import { languages, cacheName, cachePrefix } from '../lib/dictation/models';
   import captureUrl from '../lib/dictation/capture.worklet.js?url';
 
-  let { capture, insert, focus, onactive }: {
+  let { capture, insert, focus, onactive, notify }: {
     capture: () => boolean;
     insert: (text: string) => boolean;
     focus: () => void;
     onactive: (active: boolean) => void;
+    notify: (message: string) => void;
   } = $props();
   type Phase = 'setup' | 'loading' | 'ready' | 'permission' | 'recording' | 'finishing' | 'error';
   let open = $state(false);
@@ -236,8 +237,8 @@
       if (attempt !== generation) return;
       clearInterval(delivery);
       phase = 'ready';
-      if (!transcript) label = 'No speech detected. Try again closer to your microphone.';
-      else { open = false; label = ''; }
+      open = false; label = '';
+      if (!transcript.trim()) notify('No speech detected');
     } catch (e) { if (attempt === generation) fail((e as Error).message); }
     finally { finishing = false; }
   }
