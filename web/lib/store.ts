@@ -148,13 +148,14 @@ export interface Settings {
   typewriter: boolean;
   mode: Mode;
   density: Density;
+  textScale: number;
   spellcheck: boolean;
   raw: boolean;
   outline: boolean;
   theme: '' | 'light' | 'dark';
 }
 
-const DEFAULTS: Settings = { focus: false, typewriter: false, mode: 'sans', density: 'compact', spellcheck: false, raw: false, outline: true, theme: '' };
+const DEFAULTS: Settings = { focus: false, typewriter: false, mode: 'sans', density: 'compact', textScale: 100, spellcheck: false, raw: false, outline: true, theme: '' };
 
 export function loadSettings(): Settings {
   try {
@@ -162,6 +163,8 @@ export function loadSettings(): Settings {
     const s = { ...DEFAULTS, ...saved };
     s.mode = modeOf(saved.mode ?? font);
     if (!DENSITIES.includes(s.density)) s.density = 'compact';
+    if (typeof s.textScale !== 'number' || !Number.isFinite(s.textScale)) s.textScale = 100;
+    s.textScale = Math.max(80, Math.min(160, s.textScale));
     return s as Settings;
   } catch {
     return { ...DEFAULTS };

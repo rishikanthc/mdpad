@@ -136,6 +136,9 @@ persistent storage where the browser supports it, but does not provide a backup.
 
 ## Editing
 
+- **More → Text size** adjusts editor text from 80% to 160%, with a reset to the default. The choice is saved in this browser; exported documents retain their existing typography.
+- Pasting Markdown with fenced blocks preserves its source even when the clipboard also includes HTML, so Mermaid diagrams can render normally.
+
 - On mobile, the bottom bar contains a single tab-browser dot, new tab, contents, copy Markdown, dictation, and More. Close tab is in More and requires confirmation, even for an empty note. Tap the dot to search and jump between notes. Desktop also has a tab-browser button beside its dots. Swipe a note with one finger to move between tabs. Pull left beyond the last note and release past the threshold to create a new tab. The new-tab button stays within reach regardless of how many notes are open. Trackpads use two fingers.
 - `Alt+N` opens a note; `Alt+W` closes it. `Alt+1` through `Alt+9` select a
   note, and `Alt+0` selects the tenth.

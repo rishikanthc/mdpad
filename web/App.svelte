@@ -106,6 +106,9 @@
     store.saveSettings(settings);
   });
   $effect(() => {
+    document.documentElement.style.setProperty('--text-scale', String(settings.textScale / 100));
+  });
+  $effect(() => {
     const t = settings.theme;
     if (t) document.documentElement.dataset.theme = t;
     else delete document.documentElement.dataset.theme;
@@ -994,6 +997,11 @@
           <button role="radio" aria-checked={settings.mode === m} class:on={settings.mode === m} onclick={() => setMode(m)}><span style:font-family={family}>Aa</span> {label}</button>
         {/each}
       </div>
+      <div class="font-size-control">
+        <label for="text-size">Text size <output>{settings.textScale}%</output></label>
+        <input id="text-size" type="range" min="80" max="160" step="5" bind:value={settings.textScale} />
+        <button onclick={() => settings.textScale = 100} disabled={settings.textScale === 100}>Reset text size</button>
+      </div>
       <div class="grp">Spacing</div>
       <div class="seg three" role="radiogroup" aria-label="Spacing">
         {#each DENSITIES as [d, label, gap] (d)}
@@ -1162,6 +1170,11 @@
   .pop .seg span { font-size: 15px; }
   .pop .seg svg.lines { width: 14px; height: 14px; flex: none; stroke-width: 1.5; }
   .pop .grp { padding: 4px 6px 4px; font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--tx-3); }
+  .font-size-control { padding: 8px 6px; }
+  .font-size-control label { display: flex; justify-content: space-between; align-items: center; font-size: 13px; }
+  .font-size-control output { color: var(--tx-2); font-variant-numeric: tabular-nums; }
+  .font-size-control input { width: 100%; min-height: 32px; margin: 4px 0; accent-color: var(--accent); }
+  .font-size-control button { color: var(--tx-2); }
   .pop .row kbd { margin-left: auto; }
   .pop .row { cursor: pointer; }
   .pop .row kbd + .switch { margin-left: 8px; }

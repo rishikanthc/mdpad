@@ -51,6 +51,10 @@ jobs:
         run: |
           node tests/tab-browser.mjs
           node tests/tab-browser.mjs webkit
+      - name: Verify text size and Markdown diagram paste
+        run: |
+          node tests/text-size-paste.mjs
+          node tests/text-size-paste.mjs webkit
       - name: Verify mobile native input and saved whitespace
         run: node tests/mobile-input.mjs
       - name: Verify live dictation and concurrent editing

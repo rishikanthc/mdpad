@@ -29,6 +29,10 @@ export function smartPaste(plain: string, html: string, cx: PasteContext): strin
     const url = /^www\./i.test(p) ? 'https://' + p : p;
     return `[${selected}](${url})`;
   }
+  // Markdown copied from a rich-text/code viewer often also has HTML <pre>
+  // data. Converting that wraps the existing fences in another code block,
+  // preventing Mermaid (and the rest of the Markdown) from rendering.
+  if (/^ {0,3}(?:`{3,}|~{3,})[^\n]*\n/m.test(plain)) return plain;
   // Code: VS Code says so, an editor's HTML is all monospace, or it reads like code.
   const editorHtml = !!html && /font-family:[^;"]*(mono|menlo|consolas|courier|monaco)/i.test(html) && !isRich(html);
   if (cx.lang || editorHtml || (!html && looksLikeCode(plain))) {
@@ -191,7 +195,7 @@ function block(el: Element, out: string[]) {
     if (sub.length) out.push(sub.join('\n\n').split('\n').map((l) => (l ? '> ' + l : '>')).join('\n'));
   } else if (tag === 'pre') {
     const code = el.textContent?.replace(/\n$/, '') ?? '';
-    const lang = /(?:language|lang)-([\w+-]+)/.exec((el.querySelector('code') ?? el).className)?.[1] ?? '';
+    const lang = /(?:language|lang)-([\w+-]+)/.exec(`${el.querySelector('code')?.className ?? ''} ${el.className}`)?.[1] ?? '';
     const fence = code.includes('```') ? '~~~' : '```';
     out.push(fence + lang + '\n' + code + '\n' + fence);
   } else if (tag === 'table') {
