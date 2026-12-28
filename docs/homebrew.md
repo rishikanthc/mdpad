@@ -72,7 +72,9 @@ handling and shutdown, browser opening through a fake OS launcher, existing
 servers and foreign occupied ports, HTTP behavior, the extracted archive,
 and editing/persistence in Chromium with external requests blocked. A macOS
 job then installs that same archive through Homebrew and runs `brew test`.
-Only after both jobs pass does a tag run publish the release. Uploads use a
+Only after both jobs and the app deployment regression workflow for the same
+commit pass does a tag run publish the release. Push the commit to main before
+pushing its tag. Uploads use a
 draft first; reruns may repair a draft but cannot replace a published release.
 
 `mdpad open` opens an existing mdpad service when one owns the requested port;

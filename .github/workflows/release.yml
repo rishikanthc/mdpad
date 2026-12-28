@@ -94,11 +94,26 @@ jobs:
     runs-on: ubuntu-24.04
     permissions:
       contents: write
+      actions: read
     steps:
       - uses: actions/download-artifact@v4
         with:
           name: mdpad-homebrew
           path: release
+      - name: Require passing app regressions for this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_COMMIT: ${{ github.sha }}
+        run: |
+          for attempt in $(seq 1 30); do
+            result=$(gh run list --workflow deploy.yml --commit "$RELEASE_COMMIT" --limit 1 --json status,conclusion --jq '.[0] | if .status == "completed" then .conclusion else "pending" end')
+            if [ "$result" = success ]; then exit 0; fi
+            if [ "$result" != pending ]; then echo "App regression workflow did not pass: $result"; exit 1; fi
+            sleep 30
+          done
+          echo "Timed out waiting for app regressions for $RELEASE_COMMIT"
+          exit 1
       - name: Publish tested artifacts
         env:
           GH_TOKEN: ${{ github.token }}
