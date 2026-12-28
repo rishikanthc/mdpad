@@ -35,8 +35,6 @@ jobs:
         run: node tests/options.ts
       - run: npm run fuzz -- 20000 42
       - run: npx playwright-core install --with-deps chromium webkit
-      - name: Verify offline app and updates in WebKit
-        run: node tests/offline.mjs webkit
       - name: Verify Chromium launch updates without worker inspection
         run: node tests/pwa-launch.mjs
       - name: Verify public pages and offline navigation
@@ -67,8 +65,30 @@ jobs:
       - uses: actions/upload-pages-artifact@v4
         with:
           path: dist
-  deploy:
+      - uses: actions/upload-artifact@v4
+        with:
+          name: webkit-production-build
+          path: dist/
+  webkit:
     needs: build
+    runs-on: macos-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - uses: actions/download-artifact@v4
+        with:
+          name: webkit-production-build
+          path: dist
+      - run: npx playwright-core install webkit
+      - name: Verify offline app and updates in macOS WebKit
+        run: node tests/offline.mjs webkit
+  deploy:
+    needs: [build, webkit]
     runs-on: ubuntu-latest
     permissions:
       pages: write
