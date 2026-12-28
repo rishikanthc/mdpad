@@ -32,6 +32,8 @@ try {
   const notice = page.locator('.export-notice');
   const share = page.getByRole('button', { name: 'Save or share…', exact: true });
   async function choose(format) {
+    // Dismiss editing before using the mobile toolbar, which hides for the keyboard.
+    await page.keyboard.press('Escape');
     await page.getByRole('button', { name: 'More', exact: true }).click();
     await page.getByRole('menuitem', { name: 'Download ' + format, exact: true }).click();
   }

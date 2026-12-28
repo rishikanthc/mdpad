@@ -23,13 +23,14 @@ try {
   await page.reload(); await page.waitForSelector('.scroll.ready'); await page.waitForTimeout(600);
   const controls = await page.locator('.tools button:visible').all();
   assert.equal(controls.length, 6);
-  assert.deepEqual(await Promise.all(controls.map(b => b.getAttribute('aria-label'))), ['Browse tabs', 'New tab', 'Contents', 'Copy Markdown', 'Close tab', 'More']);
+  assert.deepEqual(await Promise.all(controls.map(b => b.getAttribute('aria-label'))), ['Browse tabs', 'New tab', 'Contents', 'Copy Markdown', 'Dictation', 'More']);
   page.once('dialog', async dialog => {
     assert(dialog.message().includes('A little room to think'));
     assert(dialog.message().includes('cannot be undone'));
     await dialog.dismiss();
   });
-  await page.getByRole('button', { name: 'Close tab', exact: true }).click();
+  await page.getByRole('button', { name: 'More', exact: true }).click();
+  await page.getByRole('menuitem', { name: /^Close tab/ }).click();
   assert.equal(await page.locator('.tabs .dot').count(), 8, 'cancel keeps the note');
   await page.screenshot({ path: '/tmp/mdpad-mobile-menubar.png' });
   await page.getByRole('button', { name: 'Browse tabs', exact: true }).filter({visible:true}).click();
@@ -45,7 +46,7 @@ try {
   await page.screenshot({ path: '/tmp/mdpad-mobile-contents.png' });
   await page.getByRole('button', { name: 'Contents', exact: true }).click();
   await page.getByRole('button', { name: 'More', exact: true }).click(); await page.waitForTimeout(100);
-  assert(await page.getByRole('menuitem', { name: 'Dictation', exact: true }).isVisible());
+  assert(await page.getByRole('menuitem', { name: /^Close tab/ }).isVisible());
   await page.screenshot({ path: '/tmp/mdpad-mobile-full-menu.png' });
   await page.getByRole('button', { name: 'More', exact: true }).click();
   await page.getByRole('button', { name: 'New tab', exact: true }).filter({visible:true}).click();
@@ -54,10 +55,12 @@ try {
   assert.equal(await dialog.locator('.note').count(), 9);
   await page.getByRole('button', { name: 'Close tab browser' }).click();
   page.once('dialog', async dialog => { assert(dialog.message().includes('Untitled')); await dialog.dismiss(); });
-  await page.getByRole('button', { name: 'Close tab', exact: true }).click();
+  await page.getByRole('button', { name: 'More', exact: true }).click();
+  await page.getByRole('menuitem', { name: /^Close tab/ }).click();
   assert.equal(await page.locator('.tabs .dot').count(), 9, 'even empty tabs require confirmation');
   page.once('dialog', dialog => dialog.accept());
-  await page.getByRole('button', { name: 'Close tab', exact: true }).click();
+  await page.getByRole('button', { name: 'More', exact: true }).click();
+  await page.getByRole('menuitem', { name: /^Close tab/ }).click();
   await page.waitForFunction(() => document.querySelectorAll('.tabs .dot').length === 8);
   for (const [width, height, name] of [[820, 1000, 'tablet'], [1440, 1000, 'desktop']]) {
     await page.setViewportSize({width, height});

@@ -337,7 +337,7 @@
     if (e.button === 1 && !t.closest?.('a[href], input, textarea')) e.preventDefault();
     // Clicking the chrome (buttons, menus, dots, the rail, the count) leaves
     // the caret in the note; inputs still take focus.
-    if (e.button === 0 && ready && t.closest?.('.tools, .pop, .tabs, .contents:not(.narrow), .count, .scrim') && !t.closest('input, textarea, select')) e.preventDefault();
+    if (e.button === 0 && ready && t.closest?.('.tools, .pop, .tabs, .contents:not(.narrow), .count, .scrim, .export-notice') && !t.closest('input, textarea, select')) e.preventDefault();
     swStart(e);
   }
 
@@ -966,11 +966,8 @@
   <button class="secondary" title="Clear note" aria-label="Clear note" onclick={clear}>
     <svg class="i" viewBox="0 0 24 24"><path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12" /></svg>
   </button>
-  <button class="secondary" class:on={dictating} title="Dictation (Alt R)" aria-label="Dictation" aria-pressed={dictating} onclick={openDictation}>
+  <button class:on={dictating} title="Dictation (Alt R)" aria-label="Dictation" aria-pressed={dictating} onclick={openDictation}>
     <svg class="i" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="12" rx="3" /><path d="M6 10v2a6 6 0 0 0 12 0v-2M12 18v3M9 21h6" /></svg>
-  </button>
-  <button class="mobile-primary close-tab" aria-label="Close tab" title="Close tab" disabled={tabs.ids.length === 1} onclick={() => closeTab()}>
-    <svg class="i" viewBox="0 0 24 24"><path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12M10 10v6M14 10v6" /></svg>
   </button>
   <div class="anchor">
     <button class:on={pop === 'more'} title="More" aria-label="More" aria-haspopup="menu" aria-expanded={pop === 'more'} onclick={() => (pop = pop === 'more' ? '' : 'more')}>
@@ -978,7 +975,6 @@
     </button>
     <div class="pop" role="menu" hidden={pop !== 'more'}>
       <div class="mobile-actions">
-        <button role="menuitem" onclick={openDictation}>Dictation</button>
         <button role="menuitem" onclick={openImage}>Insert image</button>
         <button role="menuitem" onclick={download}>Download Markdown</button>
         <button role="menuitem" onclick={() => copy(false)}>Copy as Markdown</button>
@@ -1225,8 +1221,6 @@
   dialog form { text-align: right; margin-top: 14px; }
   dialog form button { padding: 6px 14px; border-radius: 8px; border: 1px solid var(--ui); background: var(--bg-2); cursor: pointer; font-size: 13px; }
   .mobile-actions, .tools > .mobile-primary { display: none; }
-  .tools > .close-tab:disabled { opacity: .3; cursor: default; }
-  .tools > .close-tab:hover:not(:disabled) { color: var(--red); }
   .browser-dot span { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 5px color-mix(in srgb, var(--accent) 8%, transparent); }
   .contents-scrim { position: absolute; inset: 0; z-index: 29; border: 0; background: #100f0f30; }
   .toast { max-width: calc(100% - 32px); overflow-wrap: anywhere; }
