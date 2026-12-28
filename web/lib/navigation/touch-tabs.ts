@@ -10,7 +10,7 @@ interface Options {
   commit(id: string): Promise<void>;
   create(): Promise<void>;
 }
-interface Drag { x: number; y: number; time: number; lastX: number; lastTime: number; velocity: number; width: number; axis: '' | 'x'; left?: string; right?: string }
+interface Drag { x: number; y: number; time: number; lastX: number; lastTime: number; velocity: number; width: number; axis: '' | 'x'; scrollables: { left: number; max: number }[]; left?: string; right?: string }
 const NEW_PAGE = '__new_note_preview__';
 const creationThreshold = (width: number) => Math.min(140, width * .32);
 export class TouchTabs {
@@ -68,7 +68,7 @@ export class TouchTabs {
         if (this.disposed || generation !== this.generation) { preview.destroy(); return; }
         preview.element.style.visibility = 'hidden';
         this.previews.set(id, preview);
-      } catch { /* Keep this direction unavailable until the next refresh. */ }
+      } catch { /* Navigation remains available even if a preview cannot be prepared. */ }
     }));
   }
   private clearPreviews() {
@@ -81,18 +81,17 @@ export class TouchTabs {
     if (event.touches.length !== 1) { this.cancel(); return; }
     if (this.busy || !this.options.enabled()) return;
     const target = event.target as Element;
-    if (target.closest('a, button, input, textarea, select, .bw, .iw')) return;
+    if (target.closest('button, input, textarea, select')) return;
+    const scrollables: { left: number; max: number }[] = [];
     for (let el: Element | null = target; el && el !== this.options.scroller; el = el.parentElement) {
-      if (el.scrollWidth > el.clientWidth + 1 && /auto|scroll/.test(getComputedStyle(el).overflowX)) return;
+      if (el instanceof HTMLElement && el.scrollWidth > el.clientWidth + 1 && /auto|scroll/.test(getComputedStyle(el).overflowX)) scrollables.push({ left: el.scrollLeft, max: el.scrollWidth - el.clientWidth });
     }
     const selection = document.getSelection();
     if (selection && !selection.isCollapsed) return;
     const point = event.touches[0], rect = this.options.scroller.getBoundingClientRect();
-    // The OS owns its screen-edge navigation gesture.
-    if (point.clientX < rect.left + 24 || point.clientX > rect.right - 24) return;
     const ids = this.options.ids(), index = ids.indexOf(this.options.active());
     if (index < 0) return;
-    this.drag = { x: point.clientX, y: point.clientY, time: event.timeStamp, lastX: point.clientX, lastTime: event.timeStamp, velocity: 0, width: rect.width, axis: '', left: ids[index - 1], right: ids[index + 1] ?? NEW_PAGE };
+    this.drag = { x: point.clientX, y: point.clientY, time: event.timeStamp, lastX: point.clientX, lastTime: event.timeStamp, velocity: 0, width: rect.width, axis: '', scrollables, left: ids[index - 1], right: ids[index + 1] ?? NEW_PAGE };
   };
   private move = (event: TouchEvent) => {
     const d = this.drag;
@@ -103,8 +102,9 @@ export class TouchTabs {
       // A held finger belongs to native selection, not navigation.
       if (event.timeStamp - d.time > 280 || Math.abs(dy) > Math.max(10, Math.abs(dx) / 1.35)) { this.cancel(); return; }
       if (Math.abs(dx) < 12 || Math.abs(dx) < Math.abs(dy) * 1.35) return;
-      const next = dx < 0 ? d.right : d.left;
-      if (next && !this.previews.has(next)) { this.cancel(); return; }
+      // Wide tables/code keep their horizontal scrolling while there is room
+      // in this direction. At their edge, the same gesture can turn the page.
+      if (d.scrollables.some(el => dx < 0 ? el.left < el.max - 1 : el.left > 1)) { this.cancel(); return; }
       if (!event.cancelable) { this.cancel(); return; }
       d.axis = 'x';
       this.options.scroller.classList.add('paging');
@@ -128,7 +128,7 @@ export class TouchTabs {
       const resisted = 64 * (1 - Math.exp(-Math.min(distance, threshold) / 200));
       const extra = Math.max(0, distance - threshold);
       this.offset = -Math.min(d.width, resisted + extra * (1 - Math.exp(-extra / 90)));
-    } else this.offset = neighbor && this.previews.has(neighbor) ? Math.max(-d.width, Math.min(d.width, dx)) : Math.sign(dx) * 64 * (1 - Math.exp(-Math.abs(dx) / 200));
+    } else this.offset = neighbor ? Math.max(-d.width, Math.min(d.width, dx)) : Math.sign(dx) * 64 * (1 - Math.exp(-Math.abs(dx) / 200));
     if (!this.frame) this.frame = requestAnimationFrame(() => { this.frame = 0; this.draw(); });
   };
   private draw() {
@@ -152,7 +152,7 @@ export class TouchTabs {
     const velocity = event.timeStamp - d.lastTime < 100 ? d.velocity : 0;
     const next = this.offset < 0 ? d.right : d.left;
     const flick = Math.abs(this.offset) > 30 && Math.abs(velocity) > .45 && Math.sign(velocity) === Math.sign(this.offset);
-    const commit = next && this.previews.has(next) && (next === NEW_PAGE
+    const commit = next && (next === NEW_PAGE
       ? d.x - d.lastX >= creationThreshold(d.width)
       : Math.abs(this.offset) > d.width * .27 || flick);
     void this.settle(commit ? next : undefined, velocity * 1000);

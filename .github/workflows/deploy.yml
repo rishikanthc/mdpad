@@ -45,6 +45,8 @@ jobs:
         run: |
           node tests/mobile-navigation.mjs
           node tests/mobile-navigation.mjs webkit
+          node tests/swipe-surfaces.mjs
+          node tests/swipe-surfaces.mjs webkit
       - name: Verify touch caret and default typography
         run: node tests/mobile-caret.mjs
       - name: Verify tab browser and close confirmation
