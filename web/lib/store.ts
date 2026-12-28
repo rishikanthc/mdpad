@@ -13,8 +13,6 @@ const DB = 'mdpad';
 const STORE = 'kv';
 const KEY = 'note';
 const TABS = 'tabs';
-/** Alt 1…9 and Alt 0 reach ten tabs. */
-export const MAX_TABS = 10;
 let dbp: Promise<IDBDatabase> | null = null;
 
 function db(): Promise<IDBDatabase> {

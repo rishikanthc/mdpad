@@ -49,6 +49,10 @@ jobs:
           node tests/mobile-navigation.mjs webkit
       - name: Verify touch caret and default typography
         run: node tests/mobile-caret.mjs
+      - name: Verify tab browser and close confirmation
+        run: |
+          node tests/tab-browser.mjs
+          node tests/tab-browser.mjs webkit
       - name: Verify mobile native input and saved whitespace
         run: node tests/mobile-input.mjs
       - name: Verify live dictation and concurrent editing

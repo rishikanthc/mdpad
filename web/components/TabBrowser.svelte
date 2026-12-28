@@ -1,0 +1,67 @@
+<script lang="ts">
+  import { onMount } from 'svelte';
+  let { ids, active, names, onpick, onnew, ondismiss }: {
+    ids: string[]; active: string; names: Record<string, string>;
+    onpick: (id: string) => Promise<void>; onnew: () => Promise<void>; ondismiss: () => void;
+  } = $props();
+  let dialog: HTMLDialogElement;
+  let query = $state('');
+  let working = $state(false);
+  const positions = $derived(new Map(ids.map((id, i) => [id, i + 1])));
+  const matches = $derived(ids.filter((id, i) => `${names[id] || 'Untitled'} ${i + 1}`.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase())));
+  onMount(() => { dialog.showModal(); return () => dialog.close(); });
+  async function pick(id?: string) {
+    if (working) return;
+    working = true;
+    try { if (id) await onpick(id); else await onnew(); dialog.close(); }
+    finally { working = false; }
+  }
+</script>
+
+<dialog bind:this={dialog} class="tab-browser" aria-labelledby="tabs-title" onclose={ondismiss} onclick={e => { if (e.target === dialog) { const r = dialog.getBoundingClientRect(); if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) dialog.close(); } }}>
+  <header>
+    <div><p class="eyebrow">YOUR WORKSPACE</p><h2 id="tabs-title">Notes <span>{ids.length}</span></h2></div>
+    <button class="close" aria-label="Close tab browser" onclick={() => dialog.close()}><svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+  </header>
+  <div class="search"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/></svg><input aria-label="Find a tab" placeholder="Find a note…" bind:value={query} type="search" /></div>
+  <div class="notes" aria-label="Open notes">
+    {#each matches as id (id)}
+      <button class="note" class:current={id === active} aria-current={id === active ? 'page' : undefined} disabled={working} onclick={() => pick(id)}>
+        <span class="meta">{String(positions.get(id)).padStart(2, '0')}</span>
+        <span class="title">{names[id] || 'Untitled'}</span>
+        {#if id === active}<span class="badge">Current</span>{:else}<span class="arrow" aria-hidden="true">↗</span>{/if}
+      </button>
+    {:else}
+      <p class="empty">No notes match “{query}”.</p>
+    {/each}
+  </div>
+  <footer><span>Saved on this device</span><button class="create" disabled={working} onclick={() => pick()}><span aria-hidden="true">+</span> New note</button></footer>
+</dialog>
+
+<style>
+  .tab-browser { box-sizing: border-box; width: min(620px, calc(100vw - 32px)); max-height: min(780px, calc(var(--viewport-height, 100dvh) - 40px)); padding: 0; border: 1px solid var(--ui-2); border-radius: 24px; background: var(--bg); color: var(--tx); box-shadow: 0 24px 100px #0003; overflow: hidden; font-family: var(--sans); }
+  .tab-browser[open] { display: flex; flex-direction: column; animation: arrive .22s cubic-bezier(.2,.8,.2,1); }
+  .tab-browser::backdrop { background: #100f0f55; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+  header { display: flex; align-items: center; justify-content: space-between; padding: 20px 24px 14px; }
+  .eyebrow { margin: 0 0 5px; font-size: 10px; letter-spacing: .14em; color: var(--tx-2); }
+  h2 { margin: 0; font-size: 24px; font-weight: 500; letter-spacing: -.04em; } h2 span { font-size: 14px; color: var(--tx-2); margin-left: 8px; letter-spacing: 0; }
+  button { font: inherit; cursor: pointer; color: inherit; } button:disabled { opacity: .5; cursor: default; }
+  button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+  svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; }
+  .close { display: grid; place-items: center; width: 44px; height: 44px; border: 0; border-radius: 50%; background: var(--bg-2); }
+  .search { flex: none; display: flex; align-items: center; gap: 10px; margin: 0 24px 12px; padding: 0 14px; border: 1px solid var(--ui); border-radius: 12px; background: var(--bg-2); color: var(--tx-2); }
+  input { min-width: 0; width: 100%; height: 42px; border: 0; background: transparent; color: var(--tx); font: 16px var(--sans); }
+  .notes { display: flex; flex-direction: column; gap: 2px; padding: 3px 16px 12px; overflow-y: auto; overscroll-behavior: contain; min-height: 0; }
+  .note { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; align-items: center; gap: 14px; flex: none; min-height: 48px; padding: 8px 12px; text-align: left; border: 1px solid transparent; border-radius: 10px; background: transparent; transition: border-color .15s, background .15s; }
+  .note:hover { background: var(--bg-2); } .note.current { border-color: color-mix(in srgb, var(--accent) 35%, var(--ui)); background: color-mix(in srgb, var(--accent) 5%, var(--bg)); }
+  .meta { font: 11px var(--mono); color: var(--tx-2); }
+  .badge { color: var(--accent); font: 11px var(--sans); }
+  .title { min-width: 0; font-size: 15px; font-weight: 500; line-height: 1.4; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .arrow { color: var(--tx-2); font-size: 15px; }
+  footer { display: flex; flex: none; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 24px; border-top: 1px solid var(--ui); } footer > span { font-size: 11px; color: var(--tx-2); }
+  .create { display: flex; align-items: center; gap: 8px; min-height: 44px; border: 0; padding: 0 16px; border-radius: 10px; background: var(--tx-strong); color: var(--bg); font-size: 13px; } .create > span { font-size: 22px; font-weight: 300; }
+  .empty { grid-column: 1 / -1; text-align: center; padding: 30px 0; font-size: 14px; color: var(--tx-2); overflow-wrap: anywhere; }
+  @keyframes arrive { from { opacity: 0; transform: translateY(12px) scale(.98); } to { opacity: 1; transform: none; } }
+  @media (max-width: 40rem) { .tab-browser { width: calc(100vw - 20px); border-radius: 22px; } header { padding: 18px 20px 12px; } .search { margin: 0 20px 10px; } .notes { padding: 3px 12px 10px; } .note { gap: 10px; padding: 8px 10px; } footer { padding: 10px 20px; } }
+  @media (prefers-reduced-motion: reduce) { .tab-browser[open] { animation: none; } .note { transition: none; } }
+</style>

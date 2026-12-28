@@ -11,3 +11,5 @@ zig-pkg/
 !.env.example
 test-results/
 playwright-report/
+release/
+__pycache__/

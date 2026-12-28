@@ -1,0 +1,52 @@
+# Install as homebrew-tap/.github/workflows/update-mdpad.yml.
+name: Update mdpad
+on:
+  schedule:
+    - cron: '43 */6 * * *'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Stable release tag (leave empty for latest)'
+        required: false
+permissions:
+  contents: write
+concurrency:
+  group: update-mdpad
+  cancel-in-progress: false
+jobs:
+  update:
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+      - name: Generate and verify formula
+        id: formula
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.tag }}
+        run: |
+          if [ -n "$RELEASE_TAG" ]; then
+            python3 .github/scripts/update-mdpad.py --tag "$RELEASE_TAG"
+          else
+            python3 .github/scripts/update-mdpad.py
+          fi
+      - name: Install and smoke-test
+        if: steps.formula.outputs.changed == 'true'
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: '1'
+        run: |
+          brew tap-new --no-git mdpad/ci
+          cp Formula/mdpad.rb "$(brew --repository mdpad/ci)/Formula/mdpad.rb"
+          brew install mdpad/ci/mdpad
+          brew test mdpad/ci/mdpad
+      - name: Commit tested formula
+        if: steps.formula.outputs.changed == 'true'
+        env:
+          RELEASE_VERSION: ${{ steps.formula.outputs.version }}
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add Formula/mdpad.rb
+          git commit -m "mdpad $RELEASE_VERSION"
+          git pull --rebase
+          git push

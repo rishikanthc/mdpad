@@ -6,7 +6,7 @@ mdpad is a Markdown scratchpad that runs in your browser. Formatting appears
 as you type; move the caret into it to see and edit the markup. Notes and
 pasted images are saved in the browser using IndexedDB.
 
-You can keep up to ten notes in tabs, paste rich text, add images, and download
+You can keep as many notes as you need in tabs, paste rich text, add images, and download
 a note as Markdown. Code blocks have syntax highlighting. Math uses KaTeX,
 and fenced `mermaid` blocks render as diagrams. There are serif and sans-serif
 type settings, a heading outline, and support for captions and cross-references.
@@ -17,6 +17,38 @@ dropped into a note use local `img:` links: a downloaded `.md` file includes
 those links, **not the image files**. Images linked by URL are fetched from
 their original hosts and cached after loading. A URL that has never loaded
 still needs a connection; paste or upload an image to store it with your notes.
+
+## Local app / Homebrew
+
+The local app includes the built editor, parser, fonts, and export assets. It
+serves only on this computer and does not need access to mdpad.ink.
+
+Install with Homebrew:
+
+```sh
+brew install rishikanthc/tap/mdpad
+mdpad open
+```
+
+Open **http://127.0.0.1:5273**. `mdpad open` also opens your browser;
+Ctrl+C stops the server. Use `mdpad --port 5274` if the default port is occupied.
+For an optional background server:
+
+```sh
+brew services start rishikanthc/tap/mdpad
+brew services stop rishikanthc/tap/mdpad
+```
+
+Use the same address, port, browser, and profile each time: notes live in that
+browser's IndexedDB. The local app has separate notes from mdpad.ink, and
+`localhost` has separate storage from `127.0.0.1`. Upgrading Homebrew does not
+remove notes; clearing browser data does. Existing online notes are not
+migrated automatically. Installation needs GitHub and Homebrew access.
+Dictation models and images linked to external URLs still require their hosts.
+
+From a source checkout, run `npm run build`, then `npm start` (or
+`npm start -- open`). See [local packaging](docs/homebrew.md) for preparing
+and testing a Homebrew package before publication.
 
 ## Run locally
 
@@ -104,7 +136,7 @@ persistent storage where the browser supports it, but does not provide a backup.
 
 ## Editing
 
-- Use the dots to switch notes, or swipe horizontally. On mobile, tabs and tools sit at the bottom for one-handed use; swipe a note with one finger to move between tabs. Trackpads use two fingers.
+- On mobile, the bottom bar contains a single tab-browser dot, new tab, contents, copy Markdown, close tab, and More. Closing a tab requires confirmation, even for an empty note. Tap the dot to search and jump between notes. Desktop also has a tab-browser button beside its dots. Swipe a note with one finger to move between tabs. Pull left beyond the last note and release past the threshold to create a new tab. The new-tab button stays within reach regardless of how many notes are open. Trackpads use two fingers.
 - `Alt+N` opens a note; `Alt+W` closes it. `Alt+1` through `Alt+9` select a
   note, and `Alt+0` selects the tenth.
 - `Alt+R` opens opt-in dictation, then starts/stops recording once enabled.

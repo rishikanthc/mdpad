@@ -708,6 +708,11 @@ export class Editor {
     this.onChunks = [];
   }
 
+  /** Recheck the caret after keyboard/viewport resizing without changing focus. */
+  ensureCaretVisible() {
+    if (document.activeElement === this.root) this.queueScroll();
+  }
+
   private queueScroll() {
     if (this.scrollQueued) return;
     this.scrollQueued = true;
@@ -728,8 +733,7 @@ export class Editor {
       rect = (n instanceof Element ? n : n.parentElement!).getBoundingClientRect();
     }
     const box = this.scroller.getBoundingClientRect();
-    if (this.typewriter) {
-      if (this.viaPointer) return;
+    if (this.typewriter && !this.viaPointer) {
       const d = (rect.top + rect.bottom) / 2 - (box.top + box.height * 0.4);
       if (Math.abs(d) > 2) this.scroller.scrollTop += d;
       return;
@@ -762,7 +766,8 @@ export class Editor {
     this.sel = s;
     // Revealing markup moves text; don't do it under a dragging pointer.
     if (!this.pointerDown && this.hasFocus()) this.reveal(Math.min(s[0], s[1]), Math.max(s[0], s[1]));
-    if (this.typewriter && !this.viaPointer && s[0] === s[1]) this.queueScroll();
+    if (s[0] === s[1] && !this.pointerDown && this.hasFocus() &&
+        ((this.typewriter && !this.viaPointer) || navigator.maxTouchPoints > 0)) this.queueScroll();
     this.o.onSelect?.(s);
   }
 
@@ -775,6 +780,7 @@ export class Editor {
       this.reveal(Math.min(...s), Math.max(...s));
     }
     this.root.classList.remove('press');
+    if (s && s[0] === s[1] && navigator.maxTouchPoints > 0) this.ensureCaretVisible();
   };
 
   private hasFocus() {

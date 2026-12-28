@@ -11,6 +11,7 @@
   import { LiveInsertion } from './lib/dictation/live';
   import Dictation from './components/Dictation.svelte';
   import PwaStatus from './components/PwaStatus.svelte';
+  import TabBrowser from './components/TabBrowser.svelte';
   import TabDots from './components/TabDots.svelte';
   import TabSwitcher from './components/TabSwitcher.svelte';
   import welcome from './welcome.md?raw';
@@ -30,6 +31,8 @@
 
   let settings = $state(store.loadSettings());
   let outline = $state<Heading[]>([]);
+  let browsingTabs = $state(false);
+  function browseTabs() { pop = ''; drawer = false; browsingTabs = true; }
   let pop = $state<'' | 'copy' | 'more' | 'image'>('');
   let toastMsg = $state('');
   let exportStatus = $state('');
@@ -58,6 +61,7 @@
   let busy = $state(true);
   /** Focus mode: the chrome fades while typing, until the mouse moves. */
   let typing = $state(false);
+  let touchEditing = $state(false);
   let stats = $state({ words: 0, chars: 0 });
   /** Too narrow for the contents rail beside the column (papra's 64rem). */
   const NARROW = '(max-width: 63.99rem)';
@@ -503,18 +507,24 @@
 
   async function newTab() {
     pop = '';
-    if (tabs.ids.length >= store.MAX_TABS) return toast(`At most ${store.MAX_TABS} tabs`);
+    if (!ready || switching || previewing) return;
     const id = store.newTabId();
     tabs.ids.splice(tabs.ids.indexOf(tabs.active) + 1, 0, id);
     tabs.names[id] = '';
     await switchTo(id);
+    if (tabs.active !== id) {
+      tabs.ids = tabs.ids.filter(tab => tab !== id);
+      delete tabs.names[id];
+      await saveTabs();
+    }
   }
 
   async function closeTab(id = tabs.active) {
     pop = '';
+    if (!ready || switching || previewing || !tabs.ids.includes(id)) return;
     if (tabs.ids.length === 1) return toast("The last tab can't be closed");
-    const text = id === tabs.active ? ed.value : ((await store.load(id).catch(() => null))?.text ?? '');
-    if (text.trim() && !confirm(`Close “${tabs.names[id] || 'Untitled'}”? Its text will be deleted from this browser.`)) return;
+    const title = (id === tabs.active ? store.title(ed.value) : tabs.names[id]) || 'Untitled';
+    if (!confirm(`Close “${title}”?\n\nThis deletes the note from this browser and cannot be undone.`)) return;
     const i = tabs.ids.indexOf(id);
     if (id === tabs.active) await switchTo(tabs.ids[i + 1] ?? tabs.ids[i - 1]);
     if (id === tabs.active) return; // the switch didn't happen (another was under way)
@@ -783,11 +793,24 @@
     const onMq = () => (narrow = mq.matches);
     // iOS can resize/pan the visual viewport without resizing the layout viewport.
     const viewport = window.visualViewport;
+    let fittedHeight = 0;
     const fitViewport = () => {
       if (viewport && viewport.scale !== 1) return; // Keep native pinch zoom.
-      document.documentElement.style.setProperty('--viewport-height', `${viewport?.height ?? window.innerHeight}px`);
+      const height = viewport?.height ?? window.innerHeight;
+      const resized = height !== fittedHeight;
+      fittedHeight = height;
+      document.documentElement.style.setProperty('--viewport-height', `${height}px`);
       document.documentElement.style.setProperty('--viewport-top', `${viewport?.offsetTop ?? 0}px`);
+      // Wait for the resized scroll area to lay out. Panning alone must not
+      // pull the reader back to the caret while they browse their note.
+      if (resized) ed?.ensureCaretVisible();
     };
+    const editingFocus = (event: FocusEvent) => {
+      touchEditing = (navigator.maxTouchPoints > 0 || window.matchMedia('(pointer: coarse)').matches) && event.type === 'focus';
+      if (touchEditing) ed?.ensureCaretVisible();
+    };
+    surface.addEventListener('focus', editingFocus);
+    surface.addEventListener('blur', editingFocus);
     fitViewport();
     viewport?.addEventListener('resize', fitViewport);
     viewport?.addEventListener('scroll', fitViewport);
@@ -832,9 +855,10 @@
       touchTabs = new TouchTabs({
         scroller,
         prepareEnabled: () => ready && narrow,
-        enabled: () => ready && narrow && !busy && !switching && !pop && !showContents && !dictating && !slideAnim && ed.acceptingDictation,
+        enabled: () => ready && narrow && !busy && !switching && !browsingTabs && !pop && !showContents && !dictating && !slideAnim && ed.acceptingDictation,
         ids: () => [...tabs.ids], active: () => tabs.active,
         commit: switchTo,
+        create: newTab,
         prepare: async (id) => {
           const saved = await store.load(id);
           const parser = await loadZmd(wasm);
@@ -866,6 +890,8 @@
     });
 
     return () => {
+      surface.removeEventListener('focus', editingFocus);
+      surface.removeEventListener('blur', editingFocus);
       mq.removeEventListener('change', onMq);
       viewport?.removeEventListener('resize', fitViewport);
       viewport?.removeEventListener('scroll', fitViewport);
@@ -882,24 +908,31 @@
 
 <svelte:window onkeydown={onKey} onmousemove={onMouseMove} onmousedown={onMouseDown} onmouseup={onMouseUp} onauxclick={(e) => (sw || e.button === 1) && e.preventDefault()} onwheel={onWheel} ontouchstart={onTouchStart} ontouchmove={onTouchMove} ondragover={onWindowDrag} ondrop={onWindowDrag} onfocusout={onFocusOut} />
 
-<div class="workspace">
+<div class="workspace" class:touch-editing={touchEditing}>
 <div class="progress" class:done={!busy} style:transform="scaleX({progress})" aria-hidden="true"></div>
 
 {#if sw}
   <TabSwitcher ids={tabs.ids} names={tabs.names} index={sw.index} pos={sw.pos} x={sw.x} y={sw.y} />
 {/if}
 {#if ready}
-  <TabDots ids={tabs.ids} active={sw ? tabs.ids[sw.index] : tabs.active} names={tabs.names} max={store.MAX_TABS} hush={typing && !pop} onpick={switchTo} onnew={newTab} onclose={closeTab} />
+  <TabDots ids={tabs.ids} active={sw ? tabs.ids[sw.index] : tabs.active} names={tabs.names} hush={typing && !pop} onpick={switchTo} onnew={newTab} onclose={closeTab} onbrowse={browseTabs} />
 {/if}
 
 {#if ready}
   <Dictation bind:this={dictation} capture={captureDictation} insert={insertDictation} focus={() => ed?.focus(false)} onactive={(active) => { dictating = active; if (active) typing = false; }} />
 {/if}
 
+{#if browsingTabs}
+  <TabBrowser ids={tabs.ids} active={tabs.active} names={tabs.names} onpick={switchTo} onnew={newTab} ondismiss={() => browsingTabs = false} />
+{/if}
+
 <nav class="tools" class:ready class:hush={typing && !pop && !dictating} aria-label="Tools">
+  <button class="mobile-primary browser-dot" aria-label="Browse tabs" title="Browse tabs" aria-haspopup="dialog" onclick={browseTabs}><span></span></button>
+  <button class="mobile-primary" aria-label="New tab" title="New tab" onclick={newTab}><svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
   <button class:on={showContents} title="Contents ({M} .)" aria-label="Contents" aria-pressed={showContents} onclick={toggleOutline}>
     <svg class="i" viewBox="0 0 24 24"><path d="M4 6h16M4 12h10M4 18h13" /></svg>
   </button>
+  <button class="mobile-primary" aria-label="Copy Markdown" title="Copy Markdown" onclick={() => copy(false)}><svg class="i" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M15 9V6.5A2.5 2.5 0 0 0 12.5 4h-6A2.5 2.5 0 0 0 4 6.5v6A2.5 2.5 0 0 0 6.5 15H9"/></svg></button>
   <div class="anchor secondary">
     <button class:on={pop === 'copy'} title="Copy" aria-label="Copy" aria-haspopup="menu" aria-expanded={pop === 'copy'} onclick={() => (pop = pop === 'copy' ? '' : 'copy')}>
       <svg class="i" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2.5" /><path d="M15 9V6.5A2.5 2.5 0 0 0 12.5 4h-6A2.5 2.5 0 0 0 4 6.5v6A2.5 2.5 0 0 0 6.5 15H9" /></svg>
@@ -933,8 +966,11 @@
   <button class="secondary" title="Clear note" aria-label="Clear note" onclick={clear}>
     <svg class="i" viewBox="0 0 24 24"><path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12" /></svg>
   </button>
-  <button class:on={dictating} title="Dictation (Alt R)" aria-label="Dictation" aria-pressed={dictating} onclick={openDictation}>
+  <button class="secondary" class:on={dictating} title="Dictation (Alt R)" aria-label="Dictation" aria-pressed={dictating} onclick={openDictation}>
     <svg class="i" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="12" rx="3" /><path d="M6 10v2a6 6 0 0 0 12 0v-2M12 18v3M9 21h6" /></svg>
+  </button>
+  <button class="mobile-primary close-tab" aria-label="Close tab" title="Close tab" disabled={tabs.ids.length === 1} onclick={() => closeTab()}>
+    <svg class="i" viewBox="0 0 24 24"><path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12M10 10v6M14 10v6" /></svg>
   </button>
   <div class="anchor">
     <button class:on={pop === 'more'} title="More" aria-label="More" aria-haspopup="menu" aria-expanded={pop === 'more'} onclick={() => (pop = pop === 'more' ? '' : 'more')}>
@@ -942,6 +978,7 @@
     </button>
     <div class="pop" role="menu" hidden={pop !== 'more'}>
       <div class="mobile-actions">
+        <button role="menuitem" onclick={openDictation}>Dictation</button>
         <button role="menuitem" onclick={openImage}>Insert image</button>
         <button role="menuitem" onclick={download}>Download Markdown</button>
         <button role="menuitem" onclick={() => copy(false)}>Copy as Markdown</button>
@@ -977,7 +1014,8 @@
       <label class="row">Show all markup <kbd>Alt M</kbd><input class="switch" type="checkbox" role="switch" checked={settings.raw} onchange={(e) => setRaw(e.currentTarget.checked)} /></label>
       <label class="row">Spellcheck<input class="switch" type="checkbox" role="switch" checked={settings.spellcheck} onchange={(e) => { settings.spellcheck = e.currentTarget.checked; surface.spellcheck = settings.spellcheck; }} /></label>
       <hr />
-      <button role="menuitem" onclick={newTab} disabled={tabs.ids.length >= store.MAX_TABS}>New tab <kbd>Alt N</kbd></button>
+      <button role="menuitem" onclick={browseTabs}>Browse tabs</button>
+      <button role="menuitem" onclick={newTab}>New tab <kbd>Alt N</kbd></button>
       <button role="menuitem" onclick={() => closeTab()} disabled={tabs.ids.length === 1}>Close tab <kbd>Alt W</kbd></button>
       <hr />
       <button role="menuitem" onclick={() => { pop = ''; toggleTheme(); }}>Toggle theme <kbd>Alt T</kbd></button>
@@ -1063,6 +1101,10 @@
   .scroll { position: absolute; inset: 0; overflow: auto; overscroll-behavior: contain; overscroll-behavior-x: none; opacity: 0; transition: opacity 0.35s ease; }
   .scroll.ready { opacity: 1; }
   :global(.pager-preview) { position: absolute; inset: 0; overflow: auto; pointer-events: none; z-index: 2; background: var(--bg); }
+  :global(.new-note-hint) { position: absolute; right: max(16px, env(safe-area-inset-right)); top: 50%; z-index: 3; pointer-events: none; padding: 10px 14px; border: 1px solid var(--ui); border-radius: 999px; background: var(--bg); color: var(--accent); box-shadow: var(--shadow); font: 12px var(--sans); }
+  :global(.new-note-preview) { display: grid; place-items: center; }
+  :global(.new-note-cue) { display: grid; justify-items: center; gap: 12px; color: var(--tx-2); font: 14px var(--sans); }
+  :global(.new-note-cue::before) { content: '+'; display: grid; place-items: center; width: 48px; height: 48px; border: 1px solid var(--ui-2); border-radius: 50%; font-size: 28px; font-weight: 300; color: var(--accent); }
   :global(.scroll.paging) { user-select: none; -webkit-user-select: none; }
   :global(.scroll.paging .ed) { caret-color: transparent; }
 
@@ -1182,7 +1224,10 @@
   dialog td { padding: 5px 18px 5px 0; font-size: 13px; color: var(--tx-2); }
   dialog form { text-align: right; margin-top: 14px; }
   dialog form button { padding: 6px 14px; border-radius: 8px; border: 1px solid var(--ui); background: var(--bg-2); cursor: pointer; font-size: 13px; }
-  .mobile-actions { display: none; }
+  .mobile-actions, .tools > .mobile-primary { display: none; }
+  .tools > .close-tab:disabled { opacity: .3; cursor: default; }
+  .tools > .close-tab:hover:not(:disabled) { color: var(--red); }
+  .browser-dot span { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 5px color-mix(in srgb, var(--accent) 8%, transparent); }
   .contents-scrim { position: absolute; inset: 0; z-index: 29; border: 0; background: #100f0f30; }
   .toast { max-width: calc(100% - 32px); overflow-wrap: anywhere; }
   .tools button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
@@ -1224,5 +1269,20 @@
     .pop .row kbd { display: none; }
     .pop .row kbd + .switch { margin-left: auto; }
   }
+  @media (max-width: 63.99rem) {
+    .workspace :global(.tabs) { display: none; }
+    .tools { left: max(12px, env(safe-area-inset-left)); right: max(12px, env(safe-area-inset-right)); bottom: calc(8px + env(safe-area-inset-bottom)); display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); align-items: center; padding: 0; }
+    .tools > .mobile-primary { display: grid; }
+    .tools > button, .tools > .anchor > button { width: 100%; height: 44px; }
+    .tools > button.secondary, .tools > .anchor.secondary > button { display: none; }
+    .tools > .anchor.secondary { display: contents; }
+    .mobile-actions { display: block; }
+    .tools .pop { right: 0; }
+  }
+  /* The keyboard replaces the mobile navigation while the note has focus.
+     No home-indicator inset is needed above an on-screen keyboard. */
+  .workspace.touch-editing { --bottom-chrome: 0px; }
+  .touch-editing .scroll { bottom: 0; }
+  .touch-editing .tools, .touch-editing .count, .touch-editing :global(.tabs) { visibility: hidden; pointer-events: none; }
   .muted { color: var(--tx-3); font-size: 12.5px; }
 </style>

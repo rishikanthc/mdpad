@@ -8,9 +8,13 @@ interface Options {
   active(): string;
   prepare(id: string): Promise<PagePreview>;
   commit(id: string): Promise<void>;
+  create(): Promise<void>;
 }
 interface Drag { x: number; y: number; time: number; lastX: number; lastTime: number; velocity: number; width: number; axis: '' | 'x'; left?: string; right?: string }
+const NEW_PAGE = '__new_note_preview__';
+const creationThreshold = (width: number) => Math.min(140, width * .32);
 export class TouchTabs {
+  private creationHint?: HTMLDivElement;
   private previews = new Map<string, PagePreview>();
   private generation = 0;
   private drag?: Drag;
@@ -41,6 +45,23 @@ export class TouchTabs {
     this.clearPreviews();
     if (!this.options.prepareEnabled()) return;
     const ids = this.options.ids(), index = ids.indexOf(this.options.active());
+    if (index === ids.length - 1) {
+      const element = this.options.scroller.cloneNode(false) as HTMLElement;
+      element.className = 'pager-preview new-note-preview';
+      element.inert = true;
+      element.setAttribute('aria-hidden', 'true');
+      element.style.visibility = 'hidden';
+      const cue = document.createElement('div');
+      cue.className = 'new-note-cue'; cue.textContent = 'New note';
+      element.append(cue);
+      this.options.scroller.after(element);
+      this.previews.set(NEW_PAGE, { element, destroy: () => element.remove() });
+      this.creationHint = document.createElement('div');
+      this.creationHint.className = 'new-note-hint';
+      this.creationHint.setAttribute('aria-hidden', 'true');
+      this.creationHint.style.visibility = 'hidden';
+      element.after(this.creationHint);
+    }
     await Promise.all([ids[index - 1], ids[index + 1]].filter(Boolean).map(async id => {
       try {
         const preview = await this.options.prepare(id);
@@ -51,6 +72,7 @@ export class TouchTabs {
     }));
   }
   private clearPreviews() {
+    this.creationHint?.remove(); this.creationHint = undefined;
     for (const preview of this.previews.values()) preview.destroy();
     this.previews.clear();
   }
@@ -69,8 +91,8 @@ export class TouchTabs {
     // The OS owns its screen-edge navigation gesture.
     if (point.clientX < rect.left + 24 || point.clientX > rect.right - 24) return;
     const ids = this.options.ids(), index = ids.indexOf(this.options.active());
-    if (ids.length < 2) return;
-    this.drag = { x: point.clientX, y: point.clientY, time: event.timeStamp, lastX: point.clientX, lastTime: event.timeStamp, velocity: 0, width: rect.width, axis: '', left: ids[index - 1], right: ids[index + 1] };
+    if (index < 0) return;
+    this.drag = { x: point.clientX, y: point.clientY, time: event.timeStamp, lastX: point.clientX, lastTime: event.timeStamp, velocity: 0, width: rect.width, axis: '', left: ids[index - 1], right: ids[index + 1] ?? NEW_PAGE };
   };
   private move = (event: TouchEvent) => {
     const d = this.drag;
@@ -99,11 +121,23 @@ export class TouchTabs {
     if (dt > 0) d.velocity = (point.clientX - d.lastX) / dt;
     d.lastX = point.clientX; d.lastTime = event.timeStamp;
     const neighbor = dx < 0 ? d.right : d.left;
-    this.offset = neighbor && this.previews.has(neighbor) ? Math.max(-d.width, Math.min(d.width, dx)) : Math.sign(dx) * 64 * (1 - Math.exp(-Math.abs(dx) / 200));
+    if (neighbor === NEW_PAGE) {
+      // Keep the edge's rubber-band feel, then progressively yield after the
+      // deliberate distance threshold. Velocity alone never creates a note.
+      const distance = Math.abs(dx), threshold = creationThreshold(d.width);
+      const resisted = 64 * (1 - Math.exp(-Math.min(distance, threshold) / 200));
+      const extra = Math.max(0, distance - threshold);
+      this.offset = -Math.min(d.width, resisted + extra * (1 - Math.exp(-extra / 90)));
+    } else this.offset = neighbor && this.previews.has(neighbor) ? Math.max(-d.width, Math.min(d.width, dx)) : Math.sign(dx) * 64 * (1 - Math.exp(-Math.abs(dx) / 200));
     if (!this.frame) this.frame = requestAnimationFrame(() => { this.frame = 0; this.draw(); });
   };
   private draw() {
     const d = this.drag;
+    if (this.creationHint) {
+      const show = d && d.right === NEW_PAGE && this.offset < 0 && !this.settling;
+      this.creationHint.style.visibility = show ? 'visible' : 'hidden';
+      if (show) this.creationHint.textContent = d.x - d.lastX >= creationThreshold(d.width) ? 'Release to create' : 'Pull for a new note';
+    }
     if (!d || this.reduced()) return;
     this.options.scroller.style.translate = `${this.offset}px 0`;
     for (const [id, preview] of this.previews) preview.element.style.translate = `${this.offset + (id === d.left ? -d.width : d.width)}px 0`;
@@ -118,12 +152,15 @@ export class TouchTabs {
     const velocity = event.timeStamp - d.lastTime < 100 ? d.velocity : 0;
     const next = this.offset < 0 ? d.right : d.left;
     const flick = Math.abs(this.offset) > 30 && Math.abs(velocity) > .45 && Math.sign(velocity) === Math.sign(this.offset);
-    const commit = next && this.previews.has(next) && (Math.abs(this.offset) > d.width * .27 || flick);
+    const commit = next && this.previews.has(next) && (next === NEW_PAGE
+      ? d.x - d.lastX >= creationThreshold(d.width)
+      : Math.abs(this.offset) > d.width * .27 || flick);
     void this.settle(commit ? next : undefined, velocity * 1000);
   };
   private async settle(id: string | undefined, velocity: number) {
     const d = this.drag!;
     this.settling = true;
+    if (this.creationHint) this.creationHint.style.visibility = 'hidden';
     cancelAnimationFrame(this.frame); this.frame = 0;
     const target = id ? (id === d.right ? -d.width : d.width) : 0;
     if (!this.reduced()) await new Promise<void>(resolve => {
@@ -144,11 +181,15 @@ export class TouchTabs {
     if (this.drag !== d || this.disposed) return;
     if (id) {
       // The fully rendered incoming preview covers storage/save latency.
-      try { await this.options.commit(id); } finally { this.reset(); }
+      try {
+        if (id === NEW_PAGE) await this.options.create();
+        else await this.options.commit(id);
+      } finally { this.reset(); }
     } else this.reset();
   }
   private animationDone?: () => void;
   private reset() {
+    if (this.creationHint) this.creationHint.style.visibility = 'hidden';
     cancelAnimationFrame(this.frame); this.frame = 0;
     this.animationDone?.(); this.animationDone = undefined;
     this.options.scroller.style.translate = '';

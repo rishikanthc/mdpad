@@ -1,7 +1,7 @@
 <script lang="ts">
   // The tabs: a row of dots in the window's top-left corner, one per note.
   // The active tab's dot is in the accent, the others faint. Click one to
-  // switch, middle-click to close; the + after them opens a new tab.
+  // switch, middle-click to close; the pinned + opens a new tab.
   // Alt 1…9, 0 or a two-finger horizontal swipe switch too (App.svelte).
   import { onMount, tick } from 'svelte';
 
@@ -38,30 +38,33 @@
     ids,
     active,
     names,
-    max,
     hush = false,
     onpick,
     onnew,
     onclose,
+    onbrowse,
   }: {
     ids: string[];
     active: string;
     names: Record<string, string>;
-    max: number;
     hush?: boolean;
     onpick: (id: string) => void;
     onnew: () => void;
     onclose: (id: string) => void;
+    onbrowse: () => void;
   } = $props();
 
   /** The shortcut for tab k: Alt 1 … Alt 9, then Alt 0. */
   const key = (k: number) => (k === 9 ? 0 : k + 1);
 </script>
 
-<nav bind:this={nav} class="tabs" class:hush class:single={ids.length === 1} aria-label="Tabs">
+<nav class="tabs" class:hush class:single={ids.length === 1} aria-label="Tabs">
+  <button class="browse" aria-label="Browse tabs" title="Browse tabs" aria-haspopup="dialog" onclick={onbrowse}><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="6" height="6" rx="1.5"/><rect x="14" y="4" width="6" height="6" rx="1.5"/><rect x="4" y="14" width="6" height="6" rx="1.5"/><rect x="14" y="14" width="6" height="6" rx="1.5"/></svg></button>
+  <div class="tab-strip" bind:this={nav}>
   {#each ids as id, k (id)}
     <button
       class="dot"
+      title={`${names[id] || 'Untitled'}${k < 10 ? ` (Alt ${key(k)})` : ''}`}
       class:on={id === active}
       aria-label="Tab {k + 1}: {names[id] || 'Untitled'}"
       aria-current={id === active ? 'page' : undefined}
@@ -72,14 +75,13 @@
           onclose(id);
         }
       }}
-    ><i></i><span class="tip" aria-hidden="true"><span class="name">{names[id] || 'Untitled'}</span><kbd>Alt {key(k)}</kbd></span></button>
+    ><i></i><span class="tip" aria-hidden="true"><span class="name">{names[id] || 'Untitled'}</span>{#if k < 10}<kbd>Alt {key(k)}</kbd>{/if}</span></button>
   {/each}
-  {#if ids.length < max}
+  </div>
     <button class="new" aria-label="New tab" onclick={onnew}>
       <svg viewBox="0 0 10 10" aria-hidden="true"><path d="M5 2v6M2 5h6" /></svg>
       <span class="tip" aria-hidden="true"><span class="name">New tab</span><kbd>Alt N</kbd></span>
     </button>
-  {/if}
 </nav>
 
 <style>
@@ -91,9 +93,16 @@
     display: flex;
     align-items: center;
     height: 36px;
+    max-width: calc(100% - 350px);
     padding: 0 5px;
     transition: opacity 0.3s ease;
   }
+  .browse { flex: 0 0 30px; color: var(--tx-2); }
+  .browse svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.4; }
+  .tab-strip { display: flex; align-items: center; min-width: 0; overflow-x: auto; scrollbar-width: none; position: relative; }
+  .tab-strip::-webkit-scrollbar { display: none; }
+  .dot { flex: 0 0 18px; }
+  .new { flex: 0 0 30px; }
   .tabs.hush { opacity: 0; transition: opacity 0.6s ease; }
   .tabs.hush:hover, .tabs.hush:focus-within { opacity: 1; }
 
@@ -172,10 +181,10 @@
   button:focus-visible .tip { opacity: 1; translate: 0 0; }
 
   @media (max-width: 63.99rem), (pointer: coarse) {
-    .tabs { height: 44px; max-width: calc(100% - 330px); overflow-x: auto; scrollbar-width: none; padding: 0; }
-    .tabs::-webkit-scrollbar { display: none; }
+    .tabs { height: 44px; max-width: calc(100% - 330px); padding: 0; }
+
     .tabs.hush { opacity: 1; }
-    button { flex: 0 0 44px; width: 44px; height: 44px; }
+    button, .dot, .new { flex: 0 0 44px; width: 44px; height: 44px; }
     .tip { display: none; }
     .new svg { width: 16px; height: 16px; }
   }

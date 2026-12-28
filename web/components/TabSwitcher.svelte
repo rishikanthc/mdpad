@@ -126,7 +126,7 @@
       <li id="sw-{k}" role="option" aria-selected={k === index} style:top="{k * H}px" style:opacity={s.opacity} style:transform={s.transform} style:--near={s.near}>
         <i></i>
         <span class="name">{names[id] || 'Untitled'}</span>
-        <kbd>Alt {key(k)}</kbd>
+        {#if k < 10}<kbd>Alt {key(k)}</kbd>{/if}
       </li>
     {/each}
   </ol>

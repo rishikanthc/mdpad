@@ -24,10 +24,10 @@ try {
   const active = () => page.evaluate(() => window.mdpad.ed.value.split('\n')[0]);
   const cdp = isWebkit ? null : await context.newCDPSession(page);
   async function touch(type, x, y = 300) {
-    if (cdp) await cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
+    if (cdp) await cdp.send('Input.dispatchTouchEvent', { type, touchPoints: (type === 'touchEnd' || type === 'touchCancel') ? [] : [{ x, y }] });
     else await page.evaluate(({ type, x, y }) => {
       const target = document.querySelector('.scroll');
-      const touches = type === 'touchEnd' ? [] : [{ identifier: 1, target, clientX: x, clientY: y }];
+      const touches = (type === 'touchEnd' || type === 'touchCancel') ? [] : [{ identifier: 1, target, clientX: x, clientY: y }];
       const event = new Event(type.toLowerCase(), { bubbles: true, cancelable: true });
       Object.defineProperties(event, { touches: { value: touches }, targetTouches: { value: touches } });
       target.dispatchEvent(event);
@@ -40,9 +40,9 @@ try {
   }
   for (const [width, height] of [[390, 844], [820, 844], [390, 320]]) {
     await page.setViewportSize({ width, height }); await page.waitForTimeout(150);
-    const tools = await page.locator('.tools').boundingBox(), tabs = await page.locator('.tabs').boundingBox();
+    const tools = await page.locator('.tools').boundingBox();
     assert(tools.y > height - 70 && tools.y + tools.height <= height, `toolbar in bottom thumb area: ${width}x${height} ${JSON.stringify(tools)}`);
-    assert(tabs.x + tabs.width <= tools.x, 'tabs and tools do not overlap');
+    assert.equal(await page.locator('.tools button:visible').count(), 6, 'six mobile navigation controls');
     const scroll = await page.locator('.scroll').boundingBox();
     assert(scroll.y + scroll.height <= tools.y, 'note stays above toolbar');
     await page.getByRole('button', { name: 'More', exact: true }).click();
@@ -59,8 +59,13 @@ try {
   await touch('touchMove', 100); await touch('touchEnd', 100); await page.waitForTimeout(900);
   assert.equal(await active(), '# Third');
   assert.equal(await page.evaluate(() => document.activeElement.classList.contains('ed')), false, 'swiping does not summon keyboard');
-  await page.waitForFunction(() => document.querySelectorAll('.pager-preview').length === 1);
-  await swipe(300, 80); assert.equal(await active(), '# Third', 'last tab resists overscroll');
+  await page.waitForFunction(() => document.querySelectorAll('.pager-preview').length === 2);
+  await swipe(300, 240); assert.equal(await active(), '# Third', 'short pull at last tab resists without creating');
+  assert.equal(await page.locator('.tabs .dot').count(), 3);
+  await swipe(300, 80); assert.equal(await active(), '', 'deliberate pull beyond last tab creates a blank note');
+  assert.equal(await page.locator('.tabs .dot').count(), 4);
+  assert.equal(await page.evaluate(() => document.activeElement.classList.contains('ed')), false, 'new swipe tab does not summon keyboard');
+  await swipe(80, 300); assert.equal(await active(), '# Third');
   await swipe(80, 300); assert.equal(await active(), '# Second');
   assert(await page.evaluate(() => window.mdpad.ed.value.includes('Typed before swiping.')), 'edits survive the round trip');
   await page.evaluate(() => window.mdpad.ed.undo());
@@ -77,6 +82,36 @@ try {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await swipe(300, 80); assert.equal(await active(), '# Third', 'reduced motion still navigates');
   assert.equal(await page.locator('.scroll').evaluate(el => el.style.translate), '');
+  await swipe(300, 80); assert.equal(await active(), '', 'navigate to existing fourth note');
+  await swipe(300, 80); assert.equal(await page.locator('.tabs .dot').count(), 5, 'reduced motion can create a note');
+  for (let i = 5; i < 14; i++) {
+    await page.getByRole('button', { name: 'New tab', exact: true }).click();
+    await page.waitForFunction(count => document.querySelectorAll('.tabs .dot').length === count, i + 1);
+    await page.waitForTimeout(60);
+  }
+  assert.equal(await page.locator('.tabs .dot').count(), 14, 'more than ten notes are supported');
+  assert(await page.getByRole('button', { name: 'New tab', exact: true }).isVisible(), 'new-tab button remains visible with many notes');
+  await page.reload(); await page.waitForSelector('.scroll.ready');
+  assert.equal(await page.locator('.tabs .dot').count(), 14, 'all tabs survive reload');
+  await page.screenshot({ path: '/tmp/mdpad-mobile-navigation-many-tabs.png' });
+  await page.evaluate(async () => {
+    const db = await new Promise(resolve => { const r = indexedDB.open('mdpad', 2); r.onsuccess = () => resolve(r.result); });
+    await new Promise(resolve => {
+      const tx = db.transaction('kv', 'readwrite');
+      tx.objectStore('kv').put({ ids: ['note'], active: 'note', names: { note: 'First' } }, 'tabs');
+      tx.oncomplete = resolve;
+    }); db.close();
+  });
+  await page.reload(); await page.waitForSelector('.scroll.ready');
+  await page.waitForSelector('.new-note-preview', { state: 'attached' });
+  await touch('touchStart', 300); await touch('touchMove', 80); await touch('touchCancel', 80);
+  await page.waitForTimeout(100);
+  assert.equal(await page.locator('.tabs .dot').count(), 1, 'cancelled pull never creates a note');
+  await touch('touchStart', 300); await touch('touchMove', 80); await touch('touchMove', 270); await touch('touchEnd', 270);
+  await page.waitForTimeout(100);
+  assert.equal(await page.locator('.tabs .dot').count(), 1, 'pulling back below threshold cancels creation');
+  await swipe(300, 80);
+  assert.equal(await page.locator('.tabs .dot').count(), 2, 'swipe-to-create works from a single note');
   assert.deepEqual(errors, []);
   await page.screenshot({ path: '/tmp/mdpad-mobile-navigation.png' });
   console.log(`PASS: ${isWebkit ? 'WebKit' : 'Chromium trusted touch'} bottom controls, upward menus, continuous drag, settle, edges, vertical scrolling, selection, reduced motion.`);

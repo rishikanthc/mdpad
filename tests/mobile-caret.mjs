@@ -56,6 +56,49 @@ try {
     assert(await page.locator('.ed').evaluate(root => document.activeElement === root), 'tap resumes editing after Escape');
     await page.locator('.ed').dispatchEvent('keydown', { key: 'Escape', isComposing: true });
     assert(await page.locator('.ed').evaluate(root => document.activeElement === root), 'composition Escape does not blur the editor');
+    // A keyboard can shrink only the visual viewport (iOS/Android), leaving
+    // the caret below the new visible area until we explicitly recheck it.
+    await page.evaluate(() => {
+      const ed = window.mdpad.ed;
+      ed.load(Array.from({ length: 60 }, (_, i) => `Line ${i}`).join('\n'));
+      ed.focus(); ed.select(ed.value.length);
+      ed.root.blur();
+    });
+    await page.waitForTimeout(50);
+    assert(await page.locator('.tools').isVisible(), 'navigation returns when editing ends');
+    // Tap a visible bottom line before the keyboard opens, as on a phone.
+    await page.locator('.ed .ln').last().tap();
+    await page.waitForTimeout(50);
+    assert(!(await page.locator('.tools').isVisible()), 'navigation hides while editing on touch devices: ' + JSON.stringify(await page.evaluate(() => ({touch: navigator.maxTouchPoints, focused: document.activeElement?.className, workspace: document.querySelector('.workspace').className, coarse: matchMedia('(pointer: coarse)').matches}))));
+    assert(!(await page.locator('.tabs').isVisible()), 'tab strip hides while editing');
+    for (const height of [430, 360]) {
+      await page.evaluate(height => {
+        Object.defineProperty(visualViewport, 'height', { configurable: true, value: height });
+        visualViewport.dispatchEvent(new Event('resize'));
+      }, height);
+      await page.waitForTimeout(50);
+      const clearance = await page.evaluate(() => {
+        const sel = getSelection(); const range = document.createRange();
+        range.setStart(sel.focusNode, sel.focusOffset); range.collapse(true);
+        const caret = range.getBoundingClientRect();
+        const box = document.querySelector('.scroll').getBoundingClientRect();
+        return { top: caret.top, bottom: caret.bottom, viewportTop: box.top, viewportBottom: box.bottom, workspaceBottom: document.querySelector('.workspace').getBoundingClientRect().bottom };
+      });
+      assert.equal(clearance.viewportBottom, clearance.workspaceBottom, 'no navigation or safe-area gap above keyboard');
+      assert(clearance.top >= clearance.viewportTop && clearance.bottom <= clearance.viewportBottom - 10, JSON.stringify(clearance));
+      const insertion = await page.evaluate(() => ({ text: window.mdpad.ed.value, at: window.mdpad.ed.selection[1] }));
+      await page.keyboard.insertText('!');
+      assert.equal(await page.evaluate(() => window.mdpad.ed.value), insertion.text.slice(0, insertion.at) + '!' + insertion.text.slice(insertion.at));
+    }
+    await page.waitForTimeout(100); // Let the final typing scroll finish before manually browsing.
+    const panned = await page.evaluate(async () => {
+      const scroller = document.querySelector('.scroll');
+      scroller.scrollTop = 0;
+      visualViewport.dispatchEvent(new Event('scroll'));
+      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      return scroller.scrollTop;
+    });
+    assert.equal(panned, 0, 'viewport panning must not snap manual scrolling back to the caret');
     await context.close();
     console.log(`PASS ${width}px: repeated taps, light/dark caret, insertion, mouse selection, cancellation`);
   }
