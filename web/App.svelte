@@ -36,6 +36,7 @@
   let browsingTabs = $state(false);
   function browseTabs() { pop = ''; drawer = false; browsingTabs = true; }
   let pop = $state<'' | 'copy' | 'more' | 'image'>('');
+  let toolbarWidth = $state(0);
   let toastMsg = $state('');
   let exportStatus = $state('');
   let exportError = $state('');
@@ -920,7 +921,7 @@
   <TabSwitcher ids={tabs.ids} names={tabs.names} index={sw.index} pos={sw.pos} x={sw.x} y={sw.y} />
 {/if}
 {#if ready}
-  <TabDots ids={tabs.ids} active={sw ? tabs.ids[sw.index] : tabs.active} names={tabs.names} hush={typing && !pop} onpick={switchTo} onnew={newTab} onclose={closeTab} onbrowse={browseTabs} />
+  <TabDots {toolbarWidth} ids={tabs.ids} active={sw ? tabs.ids[sw.index] : tabs.active} names={tabs.names} hush={typing && !pop} onpick={switchTo} onnew={newTab} onclose={closeTab} onbrowse={browseTabs} />
 {/if}
 
 {#if ready}
@@ -931,7 +932,7 @@
   <TabBrowser ids={tabs.ids} active={tabs.active} names={tabs.names} onpick={switchTo} onnew={newTab} ondismiss={() => browsingTabs = false} />
 {/if}
 
-<nav class="tools" class:ready class:hush={typing && !pop && !dictating} aria-label="Tools">
+<nav bind:clientWidth={toolbarWidth} class="tools" class:ready class:hush={typing && !pop && !dictating} aria-label="Tools">
   <button class="mobile-primary browser-dot" aria-label="Browse tabs" title="Browse tabs" aria-haspopup="dialog" onclick={browseTabs}><span></span></button>
   <button class="mobile-primary" aria-label="New tab" title="New tab" onclick={newTab}><svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
   <button class:on={showContents} title="Contents ({M} .)" aria-label="Contents" aria-pressed={showContents} onclick={toggleOutline}>

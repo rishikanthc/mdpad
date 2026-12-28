@@ -53,6 +53,8 @@ jobs:
         run: |
           node tests/tab-browser.mjs
           node tests/tab-browser.mjs webkit
+          node tests/desktop-tabs.mjs
+          node tests/desktop-tabs.mjs webkit
       - name: Verify text size and Markdown diagram paste
         run: |
           node tests/text-size-paste.mjs
