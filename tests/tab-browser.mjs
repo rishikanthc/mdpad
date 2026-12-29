@@ -85,21 +85,36 @@ try {
   await page.waitForFunction(()=>document.querySelectorAll('.note-row')[2].dataset.id==='demo-0');
   await page.waitForFunction(()=>![...document.querySelectorAll('.note')].some(el=>el.disabled));
   const handle=first;
+  // Exercise durable saves that complete after the visual reorder, as on slower CI/devices.
+  await page.evaluate(() => {
+    const descriptor = Object.getOwnPropertyDescriptor(IDBTransaction.prototype, 'oncomplete');
+    Object.defineProperty(IDBTransaction.prototype, 'oncomplete', {
+      ...descriptor,
+      set(callback) {
+        descriptor.set.call(this, typeof callback === 'function' ? function(event) {
+          setTimeout(() => callback.call(this, event), 250);
+        } : callback);
+      },
+    });
+  });
   const from=await handle.boundingBox();
   const target=await dialog.locator('.note-row').first().boundingBox();
   await page.mouse.move(from.x+from.width/2,from.y+from.height/2);
   await page.mouse.down();
-  await page.waitForTimeout(350);
+  await dialog.locator('.note-row.dragging').waitFor();
   assert.equal(await dialog.locator('.note-row.dragging').count(),1,'hold activates dragging');
   await page.mouse.move(from.x+from.width/2,target.y+target.height/2,{steps:10});
-  await page.waitForTimeout(100);
+  await page.waitForFunction(()=>document.querySelector('.note-row').dataset.id==='demo-0');
   await page.mouse.up();
   await page.waitForFunction(()=>document.querySelector('.note-row').dataset.id==='demo-0');
   await page.waitForFunction(()=>!document.querySelector('.note-row.dragging'));
+  await page.waitForFunction(()=>![...document.querySelectorAll('.note')].some(el=>el.disabled));
   const beforeCancel=await order();
   const cancelFrom=await first.boundingBox(), cancelTarget=await dialog.locator('.note-row').nth(2).boundingBox();
-  await page.mouse.move(cancelFrom.x+60,cancelFrom.y+20);await page.mouse.down();await page.waitForTimeout(350);
-  await page.mouse.move(cancelFrom.x+60,cancelTarget.y+20,{steps:6});await page.waitForTimeout(80);
+  await page.mouse.move(cancelFrom.x+60,cancelFrom.y+20);await page.mouse.down();
+  await dialog.locator('.note-row.dragging').waitFor();
+  await page.mouse.move(cancelFrom.x+60,cancelTarget.y+20,{steps:6});
+  await page.waitForFunction(()=>document.querySelectorAll('.note-row')[2].dataset.id==='demo-0');
   await page.keyboard.press('Escape');await page.mouse.up();
   assert.deepEqual(await order(),beforeCancel,'Escape cancels the reorder');
   assert(await dialog.isVisible(),'Escape during drag keeps list open');
@@ -118,7 +133,7 @@ try {
     await dialog.locator('.notes').evaluate(el=>el.scrollTop=0);await page.waitForTimeout(150);
     const firstRow=await dialog.locator('.note').first().boundingBox();
     await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:firstRow.x+70,y:firstRow.y+firstRow.height/2}]});
-    await page.waitForTimeout(350);
+    await dialog.locator('.note-row.dragging').waitFor();
     assert.equal(await dialog.locator('.dragging').count(),1);
     box=await dialog.locator('.notes').boundingBox();
     await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:firstRow.x+70,y:box.y+box.height-10}]});
