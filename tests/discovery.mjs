@@ -1,12 +1,16 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { preview } from 'vite';
+import { loadZmd, OPT_ALL } from '../web/lib/zmd.ts';
 import { chromium } from 'playwright-core';
 const server = await preview({ preview: { host: '127.0.0.1', port: 0 } });
 const browser = await chromium.launch({ executablePath: process.env.CHROME || undefined });
 const root = `http://127.0.0.1:${server.httpServer.address().port}/`;
 try {
   const guide = await readFile('dist/about/index.html', 'utf8');
+  const parser = await loadZmd(await readFile('zig-out/bin/zmd.wasm'));
+  parser.init(OPT_ALL);
+  assert(guide.includes(parser.htmlOf(await readFile('web/welcome.md', 'utf8'))), 'About contains the complete welcome note from the shared source');
   const schema = JSON.parse(guide.match(/<script type="application\/ld\+json">(.*?)<\/script>/s)[1]);
   assert.equal(schema['@type'], 'WebApplication');
   assert.equal(schema.url, 'https://mdpad.ink/');
@@ -17,7 +21,7 @@ try {
   await page.goto(root);
   assert.match(await page.locator('h1').innerText(), /Offline Markdown editor/);
   await page.getByRole('link', { name: /About mdpad/ }).click();
-  assert.match(await page.locator('h1').innerText(), /works offline/);
+  assert.match(await page.locator('h1').innerText(), /Welcome to mdpad/);
   assert.equal(await page.locator('link[rel="canonical"]').getAttribute('href'), 'https://mdpad.ink/about/');
   assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   await page.screenshot({ path: '/tmp/mdpad-guide-mobile.png', fullPage: true });
@@ -32,7 +36,7 @@ try {
   assert.equal(await app.getByRole('menuitem', { name: /About mdpad/ }).getAttribute('href'), './about/');
   await online.setOffline(true);
   await app.goto(root + 'about/');
-  assert.match(await app.locator('h1').innerText(), /works offline/);
+  assert.match(await app.locator('h1').innerText(), /Welcome to mdpad/);
   await app.getByRole('link', { name: 'Open editor →' }).click();
   await app.waitForSelector('.scroll.ready');
   await online.close();

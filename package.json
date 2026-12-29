@@ -6,8 +6,8 @@
   "scripts": {
     "icons": "node scripts/export-icons.mjs",
     "wasm": "zig build -Doptimize=fast",
-    "dev": "npm run wasm && vite",
-    "build": "npm run wasm && vite build",
+    "dev": "npm run wasm && node scripts/build-about.mjs && vite",
+    "build": "npm run wasm && node scripts/build-about.mjs && vite build",
     "preview": "vite preview",
     "check": "svelte-check --tsconfig ./tsconfig.json",
     "fuzz": "node tests/fuzz.ts",
