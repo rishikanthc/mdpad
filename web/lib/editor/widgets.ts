@@ -133,7 +133,9 @@ let seq = 0;
 
 function loadMermaid(): Promise<Mermaid> {
   mmLoading ??= import('mermaid').then((m) => {
-    m.default.initialize({ startOnLoad: false, securityLevel: 'strict', fontFamily: 'inherit' });
+    // Canvas measurement cannot resolve `inherit`. Use the same concrete font
+    // when measuring and displaying, independent of the editor's typography.
+    m.default.initialize({ startOnLoad: false, securityLevel: 'strict', fontFamily: 'Arial, sans-serif' });
     mermaid = m.default;
     return mermaid;
   });

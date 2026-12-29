@@ -428,6 +428,7 @@
 .bw.dg { text-align: center; padding: 0.4em 0; }
 .bw.dg:not(:has(> .dgv)) { display: none !important; }
 :is(.ed, .preview-ed):not(.raw) .sw:not(.on):has(> .bw.dg > .dgv) > .ln.cb { display: none; }
+.dgv { font: 400 16px/normal Arial, sans-serif; letter-spacing: normal; word-spacing: normal; font-variant: normal; font-feature-settings: normal; font-optical-sizing: none; font-kerning: auto; text-rendering: auto; white-space: normal; }
 .dgv svg { max-width: 100%; height: auto; }
 :is(.ed, .preview-ed).raw .sw > .bw { display: none; }
 :is(.ed, .preview-ed).raw .sw > .ln.tb, :is(.ed, .preview-ed).raw .sw > .ln.mb, :is(.ed, .preview-ed).raw .sw > .ln.cb { display: block; }

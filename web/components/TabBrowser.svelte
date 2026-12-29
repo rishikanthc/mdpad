@@ -146,7 +146,7 @@
       <button class="note" class:current={id === active} aria-current={id === active ? 'page' : undefined} disabled={working} aria-describedby="reorder-help" onpointerdown={e => startHold(e,id)} onkeydown={e => dragKey(e,id)} oncontextmenu={e => { if(dragging) e.preventDefault(); }} onclick={() => pick(id)}>
         <span class="meta">{String(positions.get(id)).padStart(2, '0')}</span>
         <span class="title">{names[id] || 'Untitled'}</span>
-        {#if id === active}<span class="badge">Current</span>{:else}<span class="arrow" aria-hidden="true">↗</span>{/if}
+        {#if id === active}<span class="badge">Current</span>{/if}
       </button>
       <button class="close-note" aria-label={`Close ${names[id] || 'Untitled'}`} title="Close tab" disabled={working || !!dragging || ids.length === 1} onclick={() => closeNote(id)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17"/></svg></button>
       </div>
@@ -197,7 +197,6 @@
   .meta { font: 11px var(--mono); color: var(--tx-2); }
   .badge { color: var(--accent); font: 11px var(--sans); }
   .title { min-width: 0; font-size: 15px; font-weight: 500; line-height: 1.4; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-  .arrow { color: var(--tx-2); font-size: 15px; }
   footer { display: flex; flex: none; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 24px; border-top: 1px solid var(--ui); } footer > span { font-size: 11px; color: var(--tx-2); }
   .create { display: flex; align-items: center; gap: 8px; min-height: 44px; border: 0; padding: 0 16px; border-radius: 10px; background: var(--tx-strong); color: var(--bg); font-size: 13px; } .create > span { font-size: 22px; font-weight: 300; }
   .empty { grid-column: 1 / -1; text-align: center; padding: 30px 0; font-size: 14px; color: var(--tx-2); overflow-wrap: anywhere; }

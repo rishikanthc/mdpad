@@ -63,6 +63,8 @@ jobs:
         run: |
           node tests/text-size-paste.mjs
           node tests/text-size-paste.mjs webkit
+          node tests/diagram-layout.mjs
+          node tests/diagram-layout.mjs webkit
       - name: Verify mobile native input and saved whitespace
         run: node tests/mobile-input.mjs
       - name: Verify live dictation and concurrent editing
