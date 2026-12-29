@@ -37,6 +37,23 @@ try {
   await online.setOffline(true);
   await app.goto(root + 'about/');
   assert.match(await app.locator('h1').innerText(), /Welcome to mdpad/);
+  await app.locator('.rendered-diagram svg').waitFor();
+  assert(await app.locator('.katex').count() >= 2, 'About math renders offline');
+  for (const colorScheme of ['light', 'dark']) {
+    await app.emulateMedia({colorScheme});
+    const colors=await app.locator('pre code').first().evaluate(el=>({
+      base:getComputedStyle(el).color,
+      keyword:getComputedStyle(el.querySelector('.hl-k')).color,
+      string:getComputedStyle(el.querySelector('.hl-s')).color,
+    }));
+    assert.notEqual(colors.keyword,colors.base,'keywords are highlighted');
+    assert.notEqual(colors.string,colors.base,'strings are highlighted');
+    assert.notEqual(colors.keyword,colors.string,'token types have distinct colors');
+  }
+  await app.setViewportSize({width:390,height:844});
+  await app.locator('.rendered-diagram').scrollIntoViewIfNeeded();
+  assert(await app.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'rendered About fits mobile');
+  await app.screenshot({path:'/tmp/mdpad-about-rendered.png'});
   await app.getByRole('link', { name: 'Open editor →' }).click();
   await app.waitForSelector('.scroll.ready');
   await online.close();

@@ -1,0 +1,18 @@
+:root { --code-string: #24837b; --code-keyword: #66800b; --code-number: #ad8301; --code-function: #205ea6; --code-comment: #6f6e69; --code-type: #a02f6f; }
+@media (prefers-color-scheme: dark) {
+  :root { --code-string: #3aa99f; --code-keyword: #879a39; --code-number: #d0a215; --code-function: #4385be; --code-comment: #878580; --code-type: #ce5d97; }
+}
+.hl-s { color: var(--code-string); }
+.hl-k { color: var(--code-keyword); }
+.hl-n { color: var(--code-number); }
+.hl-f { color: var(--code-function); }
+.hl-c { color: var(--code-comment); font-style: italic; }
+.hl-t { color: var(--code-type); }
+.rendered-diagram { overflow-x: auto; padding: 12px 0; }
+.rendered-diagram svg { display: block; max-width: 100%; min-width: 560px; height: auto; margin: auto; }
+.katex-display { overflow-x: auto; overflow-y: hidden; padding: 4px 0; }
+.hl-o { color: var(--code-number); }
+.hl-m, .hl-d { color: var(--code-type); }
+.hl-v, .hl-g { color: var(--code-function); }
+.hl-a { color: var(--code-type); }
+.hl-i { color: var(--code-keyword); }

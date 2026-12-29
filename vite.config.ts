@@ -51,6 +51,7 @@ export default defineConfig({
   base: './',
   plugins: [svelte(), licenses(), serviceWorker()],
   build: {
+    rollupOptions: { input: { main: 'index.html', about: 'about/index.html' } },
     target: 'es2022', modulePreload: { polyfill: false }, assetsInlineLimit: 0,
     license: { fileName: 'licenses/npm-dependencies.md' },
   },
