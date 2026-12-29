@@ -26,7 +26,7 @@ For longer notes, **Contents** lists your headings. Choose one to jump straight 
 
 Each tab is a separate note. There is no fixed limit on how many tabs you can create; practical capacity depends on your device and browser storage.
 
-- **Browse:** tap the single dot on mobile, or the tab-browser button on desktop/tablet, to open a compact, searchable list. Choose a note to jump to it.
+- **Browse:** tap the single dot on mobile, or the tab-browser button on desktop/tablet, to open a compact, searchable list. Choose a note to jump to it. Press and hold a row, drag it up or down, and release to reorder your tabs. The list scrolls at its edges while you drag. Use the × beside a note to close it after confirmation.
 - **Swipe:** drag left for the next note and right for the previous one. On the last note, pull left beyond the resistance and release at the “Release to create” cue to make a new tab.
 - **Scroll a wide table:** while editing a table, a horizontal drag scrolls its columns. Start a tab swipe outside that table. Tap to place the cursor, or use a native long press for finer positioning and selection.
 - **Surf with a mouse:** press and hold the scroll wheel—the middle mouse button—over the note. Move the mouse up or down, or roll the wheel, to preview tabs. Release to choose; press Escape to cancel.

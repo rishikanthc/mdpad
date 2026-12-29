@@ -40,6 +40,11 @@
     tabsAnchor = document.querySelector<HTMLElement>('.tabs .browse') ?? undefined;
     pop = ''; drawer = false; browsingTabs = true;
   }
+  async function reorderTabs(ids: string[]) {
+    if (ids.length !== tabs.ids.length || new Set(ids).size !== ids.length || ids.some(id => !tabs.ids.includes(id))) return;
+    tabs.ids = [...ids];
+    await saveTabs();
+  }
   let pop = $state<'' | 'copy' | 'more' | 'image'>('');
   let toolbarWidth = $state(0);
   let toastMsg = $state('');
@@ -950,7 +955,7 @@
 {/if}
 
 {#if browsingTabs}
-  <TabBrowser anchor={tabsAnchor} ids={tabs.ids} active={tabs.active} names={tabs.names} onpick={switchTo} onnew={newTab} ondismiss={() => browsingTabs = false} />
+  <TabBrowser anchor={tabsAnchor} ids={tabs.ids} active={tabs.active} names={tabs.names} onpick={switchTo} onnew={newTab} onreorder={reorderTabs} onclose={closeTab} ondismiss={() => browsingTabs = false} />
 {/if}
 
 <nav bind:clientWidth={toolbarWidth} class="tools" class:ready class:hush={typing && !pop && !dictating} aria-label="Tools">
