@@ -82,6 +82,10 @@ export class TouchTabs {
     if (this.busy || !this.options.enabled()) return;
     const target = event.target as Element;
     if (target.closest('button, input, textarea, select')) return;
+    // Editing tables belong entirely to the browser's text/scroll gestures:
+    // tap places the caret, drag pans, and a held finger selects text. Never
+    // take over at an edge (including tables that currently fit the viewport).
+    if (target.closest('.sw.on:has(> .tb), .ed.raw .sw:has(> .tb)')) return;
     const scrollables: { left: number; max: number }[] = [];
     for (let el: Element | null = target; el && el !== this.options.scroller; el = el.parentElement) {
       if (el instanceof HTMLElement && el.scrollWidth > el.clientWidth + 1 && /auto|scroll/.test(getComputedStyle(el).overflowX)) scrollables.push({ left: el.scrollLeft, max: el.scrollWidth - el.clientWidth });

@@ -403,7 +403,13 @@
 /* ---- tables: aligned source on the caret, rendered otherwise ---- */
 .tb { white-space: pre; color: var(--tx); }
 /* One scroll container for every source row, keeping aligned columns together. */
-.sw.on:has(> .tb), :is(.ed, .preview-ed).raw .sw:has(> .tb) { overflow-x: auto; }
+.sw.on:has(> .tb), :is(.ed, .preview-ed).raw .sw:has(> .tb) {
+  overflow-x: auto;
+  /* Keep native caret placement, selection, vertical panning and pinch zoom.
+     Horizontal overscroll must not escape an editing table at either edge. */
+  touch-action: auto;
+  overscroll-behavior-x: contain;
+}
 .sw > .tb { width: max-content; min-width: 100%; }
 .tb.th { font-weight: 600; }
 .tb.tdl { color: var(--mk); }

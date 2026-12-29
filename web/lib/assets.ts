@@ -100,12 +100,14 @@ async function addFont(f: Font, buf: ArrayBuffer | null) {
   loaded.add(f.url);
 }
 
-/** First load: the wasm (required), the code font and the mode's faces. */
+/** Only the parser gates startup. Fonts swap in independently when ready. */
 export async function loadAssets(face: Mode, onProgress: (p: number) => void): Promise<ArrayBuffer> {
   const fonts = [MONO, ...FACES[face]];
-  const [wasm, ...bufs] = await Promise.all(fetchAll([WASM, ...fonts], onProgress));
+  void Promise.all(fetchAll(fonts, () => {})).then(bufs =>
+    Promise.all(fonts.map((f, i) => addFont(f, bufs[i]))),
+  ).catch(() => { /* System fonts keep the editor usable if a face fails. */ });
+  const [wasm] = await Promise.all(fetchAll([WASM], onProgress));
   if (!wasm) throw new Error('could not download zmd.wasm');
-  await Promise.all(fonts.map((f, i) => addFont(f, bufs[i])));
   return wasm;
 }
 

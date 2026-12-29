@@ -31,7 +31,7 @@
   }
   function set(next: number) { if (target) { target.scrollLeft = Math.max(0, Math.min(max, next)); value = target.scrollLeft; } }
   function down(e: PointerEvent) {
-    if (!target || e.button !== 0) return;
+    if (!target || e.button !== 0 || width <= thumb) return;
     e.preventDefault(); e.stopPropagation();
     dragging = true; clearTimeout(timer);
     const x = e.clientX - left;
@@ -51,6 +51,7 @@
     const scroll = (e: Event) => { if (e.target === target) { shown = measure(); fade(); } else measure(); };
     const schedule = () => { cancelAnimationFrame(frame); frame = requestAnimationFrame(measure); };
     root.addEventListener('pointermove', hover);
+    root.addEventListener('pointerdown', hover);
     root.addEventListener('scroll', scroll, true);
     scroller.addEventListener('scroll', scroll);
     document.addEventListener('selectionchange', selection);
@@ -59,7 +60,7 @@
     const mutation = new MutationObserver(schedule); mutation.observe(root, {subtree:true,childList:true,attributes:true,attributeFilter:['class']});
     return () => {
       clearTimeout(timer); cancelAnimationFrame(frame); resize.disconnect(); mutation.disconnect();
-      root.removeEventListener('pointermove', hover); root.removeEventListener('scroll', scroll, true);
+      root.removeEventListener('pointermove', hover); root.removeEventListener('pointerdown', hover); root.removeEventListener('scroll', scroll, true);
       scroller.removeEventListener('scroll', scroll); document.removeEventListener('selectionchange', selection); window.removeEventListener('resize', schedule);
     };
   });

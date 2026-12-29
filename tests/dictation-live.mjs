@@ -8,7 +8,7 @@ const server = await preview({ preview: { host: '127.0.0.1', port: 0 } });
 const localUrl = `http://127.0.0.1:${server.httpServer.address().port}/`;
 const browser = await chromium.launch({ executablePath: process.env.CHROME || undefined });
 try {
-  const context = await browser.newContext({ serviceWorkers: 'block', viewport: { width: 390, height: 844 } });
+  const context = await browser.newContext({ serviceWorkers: 'block', viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
   await context.addInitScript(() => {
     localStorage.setItem('mdpad:dictation', 'on');
     const NativeWorker = Worker;
@@ -38,13 +38,15 @@ try {
   const errors = []; page.on('pageerror', e => errors.push(e.message));
   await page.goto(process.env.URL || localUrl);
   await page.waitForFunction(() => !!window.mdpad);
-  await page.evaluate(() => { const ed = window.mdpad.ed; ed.load('Start.'); ed.select(6); });
+  await page.evaluate(() => { const ed = window.mdpad.ed; ed.load('Start.'); ed.select(6); document.querySelector('.ed').blur(); });
   await page.getByRole('button', { name: 'Dictation', exact: true }).click();
   await page.getByRole('button', { name: 'Stop dictation', exact: true }).waitFor();
   assert.equal(await page.getByRole('dialog').count(), 0);
   const say = text => page.evaluate(text => window.say(text), text);
   const value = () => page.evaluate(() => window.mdpad.ed.value);
+  assert.equal(await page.locator('.ed').evaluate(el=>el===document.activeElement),false,'starting dictation does not focus editor');
   await say('Hello'); assert.equal(await value(), 'Start. Hello');
+  assert.equal(await page.locator('.ed').evaluate(el=>el===document.activeElement),false,'speech insertion does not focus editor');
   await mkdir('test-results/dictation', { recursive: true });
   await page.setViewportSize({ width: 390, height: 480 });
   await page.waitForTimeout(350); // Let the entrance animation settle for visual inspection.
@@ -58,7 +60,7 @@ try {
   assert(bar.x >= 0 && bar.x + bar.width <= 390 && bar.y + bar.height <= 480);
   await say('Hello world'); assert.equal(await value(), 'Start. Hello world');
   await say('Hello there'); assert.equal(await value(), 'Start. Hello there');
-  await page.locator('.ed').press('End');
+  await page.evaluate(()=>{const ed=window.mdpad.ed;ed.focus();ed.select(ed.value.length);});
   await page.keyboard.type(' typed');
   await say('Hello there again'); assert.equal(await value(), 'Start. Hello there typed again');
   await page.evaluate(() => window.mdpad.ed.select(0));
@@ -82,13 +84,13 @@ try {
   await page.keyboard.press('Alt+r');
   await page.getByRole('button', { name: 'Stop dictation' }).waitFor();
   await page.keyboard.press('Alt+r');
-  await page.locator('.toast').filter({hasText: /^No speech detected$/}).waitFor();
+  await page.locator('.dictation').waitFor({state:'hidden'});
+  assert.equal(await page.locator('.toast').count(),0,'silence ends without a toast');
   assert.equal(await page.locator('.dictation').count(), 0, 'silence dismisses the dictation panel');
   assert.equal(await page.getByRole('button', { name: 'Start dictation', exact: true }).count(), 0);
   assert.equal(await page.evaluate(() => window.micTrack.readyState), 'ended');
   assert.equal(await value(), beforeSilence);
-  await page.locator('.toast').waitFor({state:'hidden'});
-  console.log('PASS silence shows only a temporary toast and stops microphone capture');
+  console.log('PASS silence ends quietly and stops microphone capture');
 
   await page.keyboard.press('Alt+r');
   await page.getByRole('button', { name: 'Stop dictation' }).waitFor();

@@ -286,7 +286,9 @@ export class Editor {
     const after: Sel = sel ?? [at + ins.length, at + ins.length];
     this.hist.record({ at, removed: this.text.slice(at, at + del), inserted: ins, before, after, kind, time: t0 });
     this.splice(at, del, ins);
-    this.select(after[0], after[1]);
+    // Moving a DOM selection into an unfocused contenteditable can summon
+    // the mobile keyboard. Speech keeps an internal caret until the user taps.
+    this.select(after[0], after[1], kind !== 'dictation' || document.activeElement === this.root);
     this.o.onChange?.(performance.now() - t0);
   }
 

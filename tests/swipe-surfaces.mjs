@@ -68,5 +68,49 @@ try {
   assert(geometry.rows.length>=3);
   assert(geometry.rows.every(row=>row.left===geometry.rows[0].left&&row.overflow==='visible'),'all source rows move together');
  }
- console.log('PASS: rendered tables, blank note line/body/edges, wide-table scrolling and edge navigation');
+ // Editing tables never hand gestures to paging, including both edges and raw mode.
+ for(const raw of [false,true]) {
+  await page.evaluate(raw=>{
+   const ed=window.mdpad.ed;
+   ed.focus();ed.select(ed.value.indexOf('wide-column-')+5);
+   document.querySelector('.ed').classList.toggle('raw',raw);
+  },raw);
+  await page.waitForTimeout(100);
+  const group=page.locator('.ed .sw:has(> .tb)');
+  const row=await group.locator(':scope > .tb').first().boundingBox();
+  const original=await value();
+  const caret=await page.evaluate(()=>window.mdpad.ed.selection);
+  await group.evaluate(el=>el.scrollLeft=0);
+  await swipe(70,row.y+10,330);
+  assert.equal(await value(),original,'editing left edge does not switch tabs');
+  await swipe(280,row.y+10,70);
+  assert.equal(await value(),original,'editing drag does not switch tabs');
+  assert.deepEqual(await page.evaluate(()=>window.mdpad.ed.selection),caret,'table pan keeps caret');
+  if(!isWebkit)assert(await group.evaluate(el=>el.scrollLeft)>0,'native editing-table pan scrolls');
+  await group.evaluate(el=>el.scrollLeft=el.scrollWidth);
+  await swipe(280,row.y+10,70);
+  assert.equal(await value(),original,'editing right edge does not create a tab');
+  await group.evaluate(el=>el.scrollLeft=0);
+  // Tap a precise character using native hit testing, without app caret placement.
+  const point=await group.locator(':scope > .tb').first().evaluate(el=>{
+   const walker=document.createTreeWalker(el,NodeFilter.SHOW_TEXT);
+   let node;while(node=walker.nextNode())if(node.textContent.includes('wide-column-'))break;
+   const at=node.textContent.indexOf('wide-column-')+11;
+   const range=document.createRange();range.setStart(node,at);range.setEnd(node,at);
+   const r=range.getBoundingClientRect();return {x:r.x,y:r.y+r.height/2};
+  });
+  await page.touchscreen.tap(point.x,point.y);
+  await page.waitForTimeout(100);
+  const tapped=await page.evaluate(()=>window.mdpad.ed.selection);
+  assert(Math.abs(tapped[0]-(original.indexOf('wide-column-')+11))<=1,`tap places caret at requested character: raw=${raw}, actual=${tapped}, expected=${original.indexOf('wide-column-')+11}, point=${JSON.stringify(point)}`);
+  assert.equal(tapped[0],tapped[1]);
+  if(cdp) {
+   await page.waitForFunction(()=>document.querySelector('.table-scrollbar').classList.contains('shown'));
+   const handle=await page.locator('.table-scrollbar').boundingBox();
+   await swipe(handle.x+10,handle.y+5,handle.x+150);
+   assert(await group.evaluate(el=>el.scrollLeft)>0,'touch scrollbar drag scrolls table');
+   assert.deepEqual(await page.evaluate(()=>window.mdpad.ed.selection),tapped,'touch scrollbar preserves caret');
+  }
+ }
+ console.log('PASS: rendered/blank note swipes, native table panning, editing edge isolation and precise taps');
 }finally{await browser.close();await new Promise(resolve=>server.httpServer.close(resolve));}

@@ -35,6 +35,10 @@ jobs:
         run: node tests/options.ts
       - run: npm run fuzz -- 20000 42
       - run: npx playwright-core install --with-deps chromium webkit
+      - name: Verify startup with stalled and failed fonts
+        run: |
+          node tests/startup.mjs
+          node tests/startup.mjs webkit
       - name: Verify Chromium launch updates without worker inspection
         run: node tests/pwa-launch.mjs
       - name: Verify public pages and offline navigation

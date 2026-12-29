@@ -91,6 +91,11 @@
   function captureDictation() {
     if (!ready || switching || previewing) return false;
     liveDictation = { id: tabs.active, insertion: new LiveInsertion(ed) };
+    if (matchMedia('(pointer: coarse)').matches) {
+      surface.blur();
+      const selection = document.getSelection();
+      if (selection && surface.contains(selection.anchorNode)) selection.removeAllRanges();
+    }
     return true;
   }
   function insertDictation(text: string) {
@@ -348,7 +353,7 @@
     if (e.button === 1 && !t.closest?.('a[href], input, textarea')) e.preventDefault();
     // Clicking the chrome (buttons, menus, dots, the rail, the count) leaves
     // the caret in the note; inputs still take focus.
-    if (e.button === 0 && ready && t.closest?.('.tools, .pop, .tabs, .contents:not(.narrow), .count, .scrim, .export-notice') && !t.closest('input, textarea, select')) e.preventDefault();
+    if (e.button === 0 && ready && t.closest?.('.tools, .pop, .tabs, .contents:not(.narrow), .count, .scrim, .export-notice, .dictation') && !t.closest('input, textarea, select')) e.preventDefault();
     swStart(e);
   }
 
@@ -838,10 +843,18 @@
     window.addEventListener('blur', cancelSwitch);
 
     (async () => {
-      const known = await store.loadTabs().catch(() => null);
-      if (known) tabs = known;
-      const [wasm, saved] = await Promise.all([loadAssets(settings.mode, (p) => (progress = p)), store.load(tabs.active).catch(() => null)]);
-      z = await loadZmd(wasm);
+      // Start parser fetch/compilation and note storage together. Neither waits
+      // for font decoding; the system font stack is usable immediately.
+      const [parser, note] = await Promise.all([
+        loadAssets(settings.mode, (p) => (progress = p)).then(async wasm => ({ wasm, z: await loadZmd(wasm) })),
+        (async () => {
+          const known = await store.loadTabs().catch(() => null);
+          if (known) tabs = known;
+          return { known, saved: await store.load(tabs.active).catch(() => null) };
+        })(),
+      ]);
+      const { wasm } = parser, { known, saved } = note;
+      z = parser.z;
       z.init(OPT_ALL);
       ed = new Editor(surface, z, {
         scroller,
@@ -920,6 +933,9 @@
 <svelte:window onkeydown={onKey} onmousemove={onMouseMove} onmousedown={onMouseDown} onmouseup={onMouseUp} onauxclick={(e) => (sw || e.button === 1) && e.preventDefault()} onwheel={onWheel} ontouchstart={onTouchStart} ontouchmove={onTouchMove} ondragover={onWindowDrag} ondrop={onWindowDrag} onfocusout={onFocusOut} />
 
 <div class="workspace" class:touch-editing={touchEditing}>
+{#if !ready && !error}
+  <div class="startup-shell" role="status"><strong>mdpad</strong><span>Opening your notes…</span></div>
+{/if}
 <div class="progress" class:done={!busy} style:transform="scaleX({progress})" aria-hidden="true"></div>
 
 {#if sw}
@@ -930,7 +946,7 @@
 {/if}
 
 {#if ready}
-  <Dictation notify={toast} bind:this={dictation} capture={captureDictation} insert={insertDictation} focus={() => ed?.focus(false)} onactive={(active) => { dictating = active; if (active) typing = false; }} />
+  <Dictation bind:this={dictation} capture={captureDictation} insert={insertDictation} focus={() => { if (!matchMedia('(pointer: coarse)').matches) ed?.focus(false); }} onactive={(active) => { dictating = active; if (active) typing = false; }} />
 {/if}
 
 {#if browsingTabs}

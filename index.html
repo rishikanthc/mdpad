@@ -30,6 +30,7 @@
   <link rel="manifest" href="./manifest.webmanifest">
   <script>
     // Theme, type mode and spacing before first paint.
+    document.documentElement.classList.add('js');
     var d = document.documentElement.dataset;
     d.mode = 'sans';
     d.density = 'compact';
@@ -47,9 +48,23 @@
     });
     document.getElementById('app-icon').href = d.theme === 'dark' ? './icon-dark.svg' : d.theme === 'light' ? './icon-light.svg' : './icon.svg';
   </script>
+  <style>
+    .startup-shell { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; font: 14px system-ui, sans-serif; color: #6f6e69; background: #fffcf0; }
+    .startup-shell strong { font-size: 20px; font-weight: 500; color: #403e3c; }
+    #app > .startup-shell { display: none; }
+    .js #app > .startup-shell { display: flex; }
+    .js #app > main { display: none; }
+    :root[data-theme="dark"] .startup-shell { background: #100f0f; color: #878580; }
+    :root[data-theme="dark"] .startup-shell strong { color: #cecdc3; }
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme="light"]) .startup-shell { background: #100f0f; color: #878580; }
+      :root:not([data-theme="light"]) .startup-shell strong { color: #cecdc3; }
+    }
+  </style>
 </head>
 <body>
   <div id="app">
+    <div class="startup-shell" role="status"><strong>mdpad</strong><span>Opening your notes…</span></div>
     <main style="max-width:40rem;margin:10vh auto;padding:24px;font:17px/1.7 system-ui,sans-serif">
       <h1>mdpad — Offline Markdown editor</h1>
       <p>mdpad is a free, open-source Markdown editor for your browser. Write with live formatting, keep notes on your device, and export Markdown, PDF, or EPUB.</p>
