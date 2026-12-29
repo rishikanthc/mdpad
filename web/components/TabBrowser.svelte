@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount, tick } from 'svelte';
-  let { ids, active, names, anchor, onpick, onnew, onreorder, onclose, ondismiss }: {
+  let { ids, active, names, anchor, readOnly = false, onpick, onnew, onreorder, onclose, ondismiss }: {
+    readOnly?: boolean;
     ids: string[]; active: string; names: Record<string, string>; anchor?: HTMLElement;
     onclose: (id: string) => Promise<void>;
     onreorder: (ids: string[]) => Promise<void>;
@@ -148,7 +149,7 @@
         <span class="title">{names[id] || 'Untitled'}</span>
         {#if id === active}<span class="badge">Current</span>{/if}
       </button>
-      <button class="close-note" aria-label={`Close ${names[id] || 'Untitled'}`} title="Close tab" disabled={working || !!dragging || ids.length === 1} onclick={() => closeNote(id)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17"/></svg></button>
+      <button class="close-note" aria-label={`Close ${names[id] || 'Untitled'}`} title="Close tab" disabled={readOnly || working || !!dragging || ids.length === 1} onclick={() => closeNote(id)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17"/></svg></button>
       </div>
     {:else}
       <p class="empty">No notes match “{query}”.</p>

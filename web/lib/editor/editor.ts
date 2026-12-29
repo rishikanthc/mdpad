@@ -68,6 +68,21 @@ export class Editor {
   private raf = 0;
   /** Keep the caret's line at a fixed height (40% of the view). */
   typewriter = false;
+  private locked = false;
+  get readOnly() { return this.locked; }
+  set readOnly(value: boolean) {
+    if (value === this.locked) return;
+    if (value) {
+      this.reconcile();
+      this.composing = false;
+      this.root.blur();
+      this.clearActive();
+      this.pointerDown = false;
+    }
+    this.locked = value;
+    this.root.contentEditable = String(!value);
+    this.root.setAttribute('aria-readonly', String(value));
+  }
   /** The last caret move came from the mouse (typewriter mode leaves those alone). */
   private viaPointer = false;
 
@@ -129,7 +144,7 @@ export class Editor {
 
   /** Never patch the DOM while a native keyboard owns an unfinished edit. */
   get acceptingDictation() {
-    return !this.composing && !this.pending.length;
+    return !this.locked && !this.composing && !this.pending.length;
   }
 
   get value() {
@@ -162,10 +177,10 @@ export class Editor {
   }
 
   get scrollTop() {
-    return this.scroller.scrollTop;
+    return this.scroller.scrollTop / (this.locked ? Number(this.root.style.zoom) || 1 : 1);
   }
   set scrollTop(v: number) {
-    this.scroller.scrollTop = v;
+    this.scroller.scrollTop = v * (this.locked ? Number(this.root.style.zoom) || 1 : 1);
   }
 
   setOptions(opts: number) {
@@ -233,6 +248,7 @@ export class Editor {
 
   /** Focus the note, the caret where it was; `scroll`: bring it into view. */
   focus(scroll = true) {
+    if (this.locked) return;
     this.root.focus({ preventScroll: true });
     this.select(this.sel[0], this.sel[1], scroll);
   }
@@ -280,6 +296,7 @@ export class Editor {
 
   /** Make an edit as the user would: undoable, caret after it. */
   apply(at: number, del: number, ins: string, sel?: Sel, kind: Kind = 'other') {
+    if (this.locked) return;
     const t0 = performance.now();
     ins = ins.replace(/\r\n?/g, '\n');
     const before = this.sel.slice() as Sel;
@@ -293,6 +310,7 @@ export class Editor {
   }
 
   undo() {
+    if (this.locked) return;
     const s = this.hist.undo();
     if (!s) return;
     const t0 = performance.now();
@@ -302,6 +320,7 @@ export class Editor {
   }
 
   redo() {
+    if (this.locked) return;
     const s = this.hist.redo();
     if (!s) return;
     const t0 = performance.now();
@@ -791,6 +810,7 @@ export class Editor {
 
   // Also fire when the window gains or loses focus.
   private onFocus = () => {
+    if (this.locked) return;
     this.root.classList.add('focused');
     const s = this.domSel() ?? this.sel;
     this.reveal(Math.min(s[0], s[1]), Math.max(s[0], s[1]));
@@ -829,6 +849,7 @@ export class Editor {
   }
 
   private onBeforeInput = (e: InputEvent) => {
+    if (this.locked) { e.preventDefault(); return; }
     const t = e.inputType;
     if (this.composing || e.isComposing || t === 'insertCompositionText' || t === 'deleteCompositionText' || t === 'insertFromComposition') return;
     // Some mobile keyboard/autocorrection edits cannot be cancelled. Leave
@@ -938,6 +959,7 @@ export class Editor {
   };
 
   private onKeyDown = (e: KeyboardEvent) => {
+    if (this.locked) return;
     this.viaPointer = false;
     if (e.isComposing || this.composing) return;
     const mod = isMac ? e.metaKey : e.ctrlKey;
@@ -1026,6 +1048,7 @@ export class Editor {
   }
 
   private onMouseDown = (e: MouseEvent) => {
+    if (this.locked) return;
     if (e.button === 1) return; // the middle button is the app's (hold to switch tabs)
     this.viaPointer = true;
     const t = e.target as Element;
@@ -1118,6 +1141,7 @@ export class Editor {
   };
 
   private onCut = (e: ClipboardEvent) => {
+    if (this.locked) { e.preventDefault(); return; }
     const [a, b] = this.current();
     if (a === b) return;
     this.onCopy(e);
@@ -1126,6 +1150,7 @@ export class Editor {
   };
 
   private onPaste = (e: ClipboardEvent) => {
+    if (this.locked) { e.preventDefault(); return; }
     const cd = e.clipboardData;
     if (!cd) return;
     e.preventDefault();
@@ -1254,6 +1279,7 @@ export class Editor {
 
   /** Put Markdown in as block(s) of its own at line boundary `at`, blank lines around it. */
   insertBlock(md: string, at = this.caretBlock()) {
+    if (this.locked) return;
     const t = this.text;
     at = Math.max(0, Math.min(at, t.length));
     const before = t.slice(0, at);
@@ -1276,6 +1302,7 @@ export class Editor {
 
   /** Keep image files (onFiles) and put them in at `at`. */
   async addImages(files: File[], at = this.caretBlock()) {
+    if (this.locked) return;
     if (!this.o.onFiles || !files.length) return;
     // Mark the spot: edits made while the files are kept move it.
     const before = this.text.slice(0, at);
@@ -1308,6 +1335,7 @@ export class Editor {
   }
 
   private onDragOver = (e: DragEvent) => {
+    if (this.locked) { e.preventDefault(); return; }
     if (!Editor.carriesImage(e.dataTransfer) || !this.o.onFiles) return;
     e.preventDefault();
     e.dataTransfer!.dropEffect = 'copy';
@@ -1319,6 +1347,7 @@ export class Editor {
   };
 
   private onDrop = (e: DragEvent) => {
+    if (this.locked) { e.preventDefault(); return; }
     const dt = e.dataTransfer;
     if (!dt) return;
     this.hideMark();
@@ -1365,6 +1394,7 @@ export class Editor {
   // --------------------------------------------- IME and the safety net
 
   private onCompStart = () => {
+    if (this.locked) return;
     this.composing = true;
   };
 
@@ -1382,6 +1412,7 @@ export class Editor {
    * apply the difference as one edit and re-render them.
    */
   private reconcile() {
+    if (this.locked) { this.pending = []; this.mo.takeRecords(); return; }
     this.flushAll();
     const recs = this.pending.concat(this.mo.takeRecords());
     this.pending = [];

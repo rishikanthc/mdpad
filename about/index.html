@@ -64,13 +64,18 @@ h3{font-size:1.05rem;margin:2rem 0 .5rem}li{margin:.4rem 0}pre{overflow-x:auto;p
 <p>Press <strong>Stop</strong>, <strong>Alt R</strong>, or <strong>Escape</strong> to finish. <strong>Alt R</strong> also starts recording once dictation is enabled. A recording with no speech ends quietly. Switching notes stops the recording so words don't spill into another tab.</p>
 </section>
 <section id="s5">
+<h2>Read without accidental edits</h2>
+<p>Choose <strong>Lock read-only mode</strong> in More when you want to read. The lock applies across your tabs and stays on when you reopen mdpad. Copying and exporting still work; choose <strong>Unlock editing</strong> in More to write again.</p>
+<p>While locked, pinch the note or use the <strong>− / percentage / +</strong> controls to zoom from <strong>50% to 200%</strong>. On desktop, Ctrl + scroll or a trackpad pinch also zooms. Double-tap or double-click the note—or press the percentage—to return to <strong>100%</strong>. Zoomed notes can be panned horizontally without switching tabs.</p>
+</section>
+<section id="s6">
 <h2>Keep it close, even offline</h2>
 <p>You can use mdpad in a browser tab or install it as an app—a <strong>PWA</strong>—with its own icon and window.</p>
 <p>On iPhone or iPad, open it in Safari and use <strong>Share → Add to Home Screen</strong>. In other supported browsers, use <strong>Install mdpad</strong> in More or the browser's install menu.</p>
 <p>Before going offline, open More while connected and wait for <strong>Ready offline</strong>. Then you can reopen the app, write, render math and diagrams, and export documents without a connection. Dictation has its own model download. New images linked from the web still need a connection; paste or upload images to keep them on this device.</p>
 <p>Installation doesn't add sync or make a backup. Your notes belong to the browser and device where you wrote them. App updates download in the background; if you're already working, an available update can wait until you're ready.</p>
 </section>
-<section id="s6">
+<section id="s7">
 <h2>From rough note to published document</h2>
 <p>Use <strong>Copy Markdown</strong> for text you want to paste into another writing or publishing tool. Copy commands use your selected text when there is a selection; otherwise they use the whole note.</p>
 <p>More offers several ways to take your work with you:</p>
@@ -89,10 +94,10 @@ h3{font-size:1.05rem;margin:2rem 0 .5rem}li{margin:.4rem 0}pre{overflow-x:auto;p
 <p>Exports are generated on your device. PDF and EPUB use your typography and spacing choices and include available images, math, and diagrams. A Markdown download contains text and image references, not a bundle of uploaded image files; choose a document export when you need an embedded reading copy.</p>
 <p>For more about the project and how your notes are stored, open <strong>More → About mdpad</strong>. <strong>More → Keyboard shortcuts</strong> lists the editing commands. On Windows and Linux, use Ctrl where a formatting shortcut shows ⌘ on a Mac.</p>
 </section>
-<section id="s7">
+<section id="s8">
 <h2>A little Markdown to try</h2>
 <p>The examples below are part of this note. Click or tap into formatted text to see its source, edit it, then move away to see the result.</p>
-<h3 id="s7-1">Text, lists, and links</h3>
+<h3 id="s8-1">Text, lists, and links</h3>
 <p>Write <strong>bold</strong>, <em>italic</em>, <del>struck-through</del>, and <code>inline code</code>. Link to <a href="https://mdpad.ink">mdpad</a>. Use <code>#</code> for a heading, <code>##</code> for a section, and <code>###</code> for a subsection.</p>
 <ul>
 <li>Start a list with a dash.</li>
@@ -116,14 +121,14 @@ h3{font-size:1.05rem;margin:2rem 0 .5rem}li{margin:.4rem 0}pre{overflow-x:auto;p
 <p class="callout-title">Tip</p>
 <p>Try ⌘ B / Ctrl B for bold, I for italic, E for inline code, and K for a link. Undo with ⌘ Z / Ctrl Z.</p>
 </aside>
-<h3 id="s7-2">Code and math</h3>
+<h3 id="s8-2">Code and math</h3>
 <p>Put code between lines of three backticks, with a language name after the opening fence:</p>
 <pre><code class="language-javascript"><span class="hl-k">const</span> thought = <span class="hl-s">'Start small.'</span>;
 console.<span class="hl-f">log</span>(thought);
 </code></pre>
 <p>Inline math fits into a sentence: <span class="math">e^{i\pi} + 1 = 0</span>. Put math between lines of <code>$$</code> for a display equation:</p>
 <div class="eq"><div class="math">\int_0^1 x^2\,dx = \tfrac13</div></div>
-<h3 id="s7-3">Diagrams</h3>
+<h3 id="s8-3">Diagrams</h3>
 <p>Use a fenced <code>mermaid</code> block to draw a diagram. Click the diagram to edit its code, then move the cursor outside the block to render it again.</p>
 <figure class="diagram">
 <pre class="mermaid">flowchart LR
@@ -132,7 +137,7 @@ console.<span class="hl-f">log</span>(thought);
     C --&gt; D[Export and share]
 </pre>
 </figure>
-<h3 id="s7-4">Images and footnotes</h3>
+<h3 id="s8-4">Images and footnotes</h3>
 <p>Paste or drop an image into the note, or use <strong>Insert image</strong> in More. A web image uses Markdown like <code>![Description](https://example.com/image.png)</code>.</p>
 <p>Footnotes keep supporting detail out of the main flow.<sup class="fnref"><a href="#fn-1" id="fnref-1">1</a></sup></p>
 <hr>

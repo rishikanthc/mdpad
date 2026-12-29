@@ -42,6 +42,12 @@ Place the cursor where you want the words, then start recording. Speech goes at 
 
 Press **Stop**, **Alt R**, or **Escape** to finish. **Alt R** also starts recording once dictation is enabled. A recording with no speech ends quietly. Switching notes stops the recording so words don't spill into another tab.
 
+## Read without accidental edits
+
+Choose **Lock read-only mode** in More when you want to read. The lock applies across your tabs and stays on when you reopen mdpad. Copying and exporting still work; choose **Unlock editing** in More to write again.
+
+While locked, pinch the note or use the **− / percentage / +** controls to zoom from **50% to 200%**. On desktop, Ctrl + scroll or a trackpad pinch also zooms. Double-tap or double-click the note—or press the percentage—to return to **100%**. Zoomed notes can be panned horizontally without switching tabs.
+
 ## Keep it close, even offline
 
 You can use mdpad in a browser tab or install it as an app—a **PWA**—with its own icon and window.

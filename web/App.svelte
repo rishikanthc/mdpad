@@ -18,6 +18,7 @@
   import TabDots from './components/TabDots.svelte';
   import TabSwitcher from './components/TabSwitcher.svelte';
   import welcome from './welcome.md?raw';
+  import { ReadingZoom } from './lib/reading-zoom';
 
   const isMac = /Mac|iPhone|iPad/.test(navigator.platform);
   const M = isMac ? '⌘' : 'Ctrl';
@@ -85,6 +86,18 @@
   let help: HTMLDialogElement;
   let z: Zmd;
   let ed: Editor;
+  let readingZoom: ReadingZoom | undefined;
+  let readingPercent = $state(100);
+  function toggleReadOnly() {
+    if (!ready) return;
+    dictation?.endSession();
+    settings.readOnly = !settings.readOnly;
+    ed.readOnly = settings.readOnly;
+    surface.classList.toggle('raw', settings.raw && !settings.readOnly);
+    readingZoom?.enable(settings.readOnly);
+    if (settings.readOnly) scroller.focus({preventScroll:true});
+    typing = false; pop = '';
+  }
   let touchTabs: TouchTabs | undefined;
   $effect(() => {
     void ready; void narrow; void tabs.active; void tabs.ids.join(','); void settings.raw;
@@ -94,7 +107,7 @@
   let dictating = $state(false);
   let liveDictation: { id: string; insertion: LiveInsertion } | undefined;
   function captureDictation() {
-    if (!ready || switching || previewing) return false;
+    if (!ready || settings.readOnly || switching || previewing) return false;
     liveDictation = { id: tabs.active, insertion: new LiveInsertion(ed) };
     if (matchMedia('(pointer: coarse)').matches) {
       surface.blur();
@@ -110,6 +123,7 @@
     return true;
   }
   function openDictation() {
+    if (settings.readOnly) return;
     if (!ready || switching || previewing) return;
     pop = ''; typing = false;
     void dictation?.toggle();
@@ -467,6 +481,7 @@
   }
 
   function onWheel(e: WheelEvent) {
+    if (settings.readOnly) return;
     if (sw || touchTabs?.busy || e.ctrlKey || !ready) return;
     const k = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? innerHeight : 1;
     const dx = e.deltaX * k;
@@ -510,7 +525,7 @@
   const mid = (t: TouchList) => ({ x: (t[0].clientX + t[1].clientX) / 2, y: (t[0].clientY + t[1].clientY) / 2 });
   function onTouchStart(e: TouchEvent) {
     typing = false;
-    touch = !narrow && e.touches.length === 2 && (e.target as Element).closest('.scroll')
+    touch = !settings.readOnly && !narrow && e.touches.length === 2 && (e.target as Element).closest('.scroll')
       ? { ...mid(e.touches), distance: Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY) }
       : null;
   }
@@ -541,6 +556,7 @@
   }
 
   async function closeTab(id = tabs.active) {
+    if (settings.readOnly) return;
     pop = '';
     if (!ready || switching || previewing || !tabs.ids.includes(id)) return;
     if (tabs.ids.length === 1) return toast("The last tab can't be closed");
@@ -558,6 +574,7 @@
   }
 
   function clear() {
+    if (settings.readOnly) return;
     pop = '';
     if (!ed.value) return;
     ed.apply(0, ed.value.length, '', [0, 0]);
@@ -644,6 +661,7 @@
   }
 
   function openImage() {
+    if (settings.readOnly) return;
     if (!ready) return;
     imageUrl = '';
     pop = pop === 'image' ? '' : 'image';
@@ -751,6 +769,7 @@
   }
 
   function setRaw(on: boolean) {
+    if (settings.readOnly) return;
     settings.raw = on;
     surface.classList.toggle('raw', on);
   }
@@ -869,7 +888,7 @@
         onFiles: keepImages,
       });
       surface.spellcheck = settings.spellcheck;
-      surface.classList.toggle('raw', settings.raw);
+      surface.classList.toggle('raw', settings.raw && !settings.readOnly);
       surface.classList.toggle('focus', settings.focus);
       surface.classList.toggle('tw', settings.typewriter);
       ed.typewriter = settings.typewriter;
@@ -909,6 +928,9 @@
           return { element: page, destroy: () => { preview.destroy(); page.remove(); } };
         },
       });
+      ed.readOnly = settings.readOnly;
+      readingZoom = new ReadingZoom(scroller, surface, percent => readingPercent = percent);
+      readingZoom.enable(settings.readOnly);
       ready = true;
       busy = false;
       if (!window.matchMedia('(pointer: coarse)').matches) ed.focus();
@@ -929,6 +951,7 @@
       window.removeEventListener('pagehide', save);
       window.removeEventListener('wheel', onSwitcherWheel, { capture: true });
       window.removeEventListener('blur', cancelSwitch);
+      readingZoom?.destroy();
       touchTabs?.destroy();
       ed?.destroy();
     };
@@ -955,7 +978,7 @@
 {/if}
 
 {#if browsingTabs}
-  <TabBrowser anchor={tabsAnchor} ids={tabs.ids} active={tabs.active} names={tabs.names} onpick={switchTo} onnew={newTab} onreorder={reorderTabs} onclose={closeTab} ondismiss={() => browsingTabs = false} />
+  <TabBrowser readOnly={settings.readOnly} anchor={tabsAnchor} ids={tabs.ids} active={tabs.active} names={tabs.names} onpick={switchTo} onnew={newTab} onreorder={reorderTabs} onclose={closeTab} ondismiss={() => browsingTabs = false} />
 {/if}
 
 <nav bind:clientWidth={toolbarWidth} class="tools" class:ready class:hush={typing && !pop && !dictating} aria-label="Tools">
@@ -977,7 +1000,7 @@
     {/if}
   </div>
   <div class="anchor secondary">
-    <button class:on={pop === 'image'} title="Insert image (Alt I)" aria-label="Insert image" aria-haspopup="dialog" aria-expanded={pop === 'image'} onclick={openImage}>
+    <button class:on={pop === 'image'} title="Insert image (Alt I)" aria-label="Insert image" disabled={settings.readOnly} aria-haspopup="dialog" aria-expanded={pop === 'image'} onclick={openImage}>
       <svg class="i" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="2.5" /><circle cx="9.5" cy="10" r="1.6" /><path d="m5 17 4.5-4.5 3.5 3.5 2.5-2.5L19.5 18" /></svg>
     </button>
     {#if pop === 'image'}
@@ -995,10 +1018,10 @@
   <button class="secondary" title="Download .md (⇧{M} S)" aria-label="Download Markdown" onclick={download}>
     <svg class="i" viewBox="0 0 24 24"><path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19h14" /></svg>
   </button>
-  <button class="secondary" title="Clear note" aria-label="Clear note" onclick={clear}>
+  <button class="secondary" title="Clear note" aria-label="Clear note" disabled={settings.readOnly} onclick={clear}>
     <svg class="i" viewBox="0 0 24 24"><path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12" /></svg>
   </button>
-  <button class:on={dictating} title="Dictation (Alt R)" aria-label="Dictation" aria-pressed={dictating} onclick={openDictation}>
+  <button class:on={dictating} title="Dictation (Alt R)" aria-label="Dictation" disabled={settings.readOnly} aria-pressed={dictating} onclick={openDictation}>
     <svg class="i" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="12" rx="3" /><path d="M6 10v2a6 6 0 0 0 12 0v-2M12 18v3M9 21h6" /></svg>
   </button>
   <div class="anchor">
@@ -1006,12 +1029,14 @@
       <svg class="i" viewBox="0 0 24 24"><circle cx="6" cy="12" r="1.2" /><circle cx="12" cy="12" r="1.2" /><circle cx="18" cy="12" r="1.2" /></svg>
     </button>
     <div class="pop" role="menu" hidden={pop !== 'more'}>
+      <button role="menuitemcheckbox" aria-checked={settings.readOnly} onclick={toggleReadOnly}>{settings.readOnly ? 'Unlock editing' : 'Lock read-only mode'}</button>
+      <hr />
       <div class="mobile-actions">
-        <button role="menuitem" onclick={openImage}>Insert image</button>
+        <button role="menuitem" disabled={settings.readOnly} onclick={openImage}>Insert image</button>
         <button role="menuitem" onclick={download}>Download Markdown</button>
         <button role="menuitem" onclick={() => copy(false)}>Copy as Markdown</button>
         <button role="menuitem" onclick={() => copy(true)}>Copy as plain text</button>
-        <button role="menuitem" onclick={clear}>Clear note</button>
+        <button role="menuitem" disabled={settings.readOnly} onclick={clear}>Clear note</button>
         <hr />
       </div>
       <div class="grp">Export</div>
@@ -1044,12 +1069,12 @@
       </div>
       <label class="row">Focus mode<input class="switch" type="checkbox" role="switch" checked={settings.focus} onchange={(e) => setFocus(e.currentTarget.checked)} /></label>
       <label class="row">Typewriter scrolling<input class="switch" type="checkbox" role="switch" checked={settings.typewriter} onchange={(e) => setTypewriter(e.currentTarget.checked)} /></label>
-      <label class="row">Show all markup <kbd>Alt M</kbd><input class="switch" type="checkbox" role="switch" checked={settings.raw} onchange={(e) => setRaw(e.currentTarget.checked)} /></label>
+      <label class="row">Show all markup <kbd>Alt M</kbd><input class="switch" type="checkbox" role="switch" checked={settings.raw} disabled={settings.readOnly} onchange={(e) => setRaw(e.currentTarget.checked)} /></label>
       <label class="row">Spellcheck<input class="switch" type="checkbox" role="switch" checked={settings.spellcheck} onchange={(e) => { settings.spellcheck = e.currentTarget.checked; surface.spellcheck = settings.spellcheck; }} /></label>
       <hr />
       <button role="menuitem" onclick={browseTabs}>Browse tabs</button>
       <button role="menuitem" onclick={newTab}>New tab <kbd>Alt N</kbd></button>
-      <button role="menuitem" onclick={() => closeTab()} disabled={tabs.ids.length === 1}>Close tab <kbd>Alt W</kbd></button>
+      <button role="menuitem" onclick={() => closeTab()} disabled={settings.readOnly || tabs.ids.length === 1}>Close tab <kbd>Alt W</kbd></button>
       <hr />
       <button role="menuitem" onclick={() => { pop = ''; toggleTheme(); }}>Toggle theme <kbd>Alt T</kbd></button>
       <button role="menuitem" onclick={() => { pop = ''; dictation?.showSettings(); }}>Dictation settings</button>
@@ -1068,11 +1093,21 @@
   <Contents headings={outline} {scroller} {narrow} hush={typing} locate={(y) => ed.offsetAtY(y)} onjump={jump} />
 {/if}
 
-<div class="scroll" class:ready bind:this={scroller}>
+<!-- svelte-ignore a11y_no_noninteractive_tabindex (A locked scroll region needs keyboard focus for arrow/PageDown scrolling.) -->
+<div class="scroll" class:ready bind:this={scroller} tabindex={settings.readOnly ? 0 : undefined} role="region" aria-label="Note viewport">
   <div id="note-editor" bind:this={surface} data-placeholder="Start writing…" aria-label="Note"></div>
 </div>
 
 {#if ready}<TableScrollbar root={surface} {scroller} />{/if}
+
+{#if ready && settings.readOnly}
+  <div class="reading-controls" role="group" aria-label="Read-only zoom">
+    <span>Locked</span>
+    <button aria-label="Zoom out" disabled={readingPercent <= 50} onclick={() => readingZoom?.set(readingPercent - 10)}>−</button>
+    <button aria-label="Reset zoom" title="Reset zoom (double-tap or double-click the note)" onclick={() => readingZoom?.reset()}>{readingPercent}%</button>
+    <button aria-label="Zoom in" disabled={readingPercent >= 200} onclick={() => readingZoom?.set(readingPercent + 10)}>+</button>
+  </div>
+{/if}
 
 <div class="count" class:ready class:hush={typing} aria-live="off">{stats.words.toLocaleString()} {stats.words === 1 ? 'word' : 'words'} · {stats.chars.toLocaleString()} {stats.chars === 1 ? 'char' : 'chars'}</div>
 

@@ -151,16 +151,18 @@ export interface Settings {
   textScale: number;
   spellcheck: boolean;
   raw: boolean;
+  readOnly: boolean;
   outline: boolean;
   theme: '' | 'light' | 'dark';
 }
 
-const DEFAULTS: Settings = { focus: false, typewriter: false, mode: 'sans', density: 'compact', textScale: 100, spellcheck: false, raw: false, outline: true, theme: '' };
+const DEFAULTS: Settings = { focus: false, typewriter: false, mode: 'sans', density: 'compact', textScale: 100, spellcheck: false, raw: false, readOnly: false, outline: true, theme: '' };
 
 export function loadSettings(): Settings {
   try {
     const { font, ...saved } = JSON.parse(localStorage.getItem('mdpad:settings3') || '{}');
     const s = { ...DEFAULTS, ...saved };
+    s.readOnly = saved.readOnly === true;
     s.mode = modeOf(saved.mode ?? font);
     if (!DENSITIES.includes(s.density)) s.density = 'compact';
     if (typeof s.textScale !== 'number' || !Number.isFinite(s.textScale)) s.textScale = 100;
