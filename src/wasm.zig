@@ -387,6 +387,7 @@ fn addMarkup(n: Node, cls: Cls) !void {
 var lstarts: std.ArrayList(u32) = .empty;
 var lbits: std.ArrayList(u32) = .empty;
 var lq: std.ArrayList(u8) = .empty;
+var list_depth: std.ArrayList(u8) = .empty;
 
 const L = struct {
     // bits 0-2: heading level
@@ -565,8 +566,10 @@ fn computeLines(sg: Seg, last: bool) !void {
     const n = lstarts.items.len;
     try lbits.resize(gpa, n);
     try lq.resize(gpa, n);
+    try list_depth.resize(gpa, n);
     @memset(lbits.items, 0);
     @memset(lq.items, 0);
+    @memset(list_depth.items, 0);
     if (n == 0) return;
 
     const ns = nodes();
@@ -605,6 +608,9 @@ fn computeLines(sg: Seg, last: bool) !void {
             },
             .list_item => {
                 markLines(nd.outer_off, oe, L.li);
+                const l0 = lineOf(nd.outer_off);
+                const l1 = lineOf(if (oe > nd.outer_off) oe - 1 else oe);
+                for (list_depth.items[l0 .. l1 + 1]) |*depth| depth.* +|= 1;
                 if (nd.flags & 3 == 3) lbits.items[lineOf(nd.outer_off)] |= L.done;
             },
             .table => {
@@ -942,7 +948,10 @@ const Writer = struct {
             try attrText(c.id);
             break;
         };
-        try out.print(gpa, "\" data-o=\"{d}\">", .{w.units});
+        try out.print(gpa, "\" data-o=\"{d}\"", .{w.units});
+        const depth = list_depth.items[w.line];
+        if (depth > 0) try out.print(gpa, " data-list-depth=\"{d}\" data-list-style=\"{d}\" style=\"--list-level:{d}\"", .{ depth, (depth - 1) % 3, @min(depth - 1, 6) });
+        try out.append(gpa, '>');
         w.open = true;
         w.has_text = false;
         for (ostack.items) |o| try openTag(o);

@@ -31,7 +31,7 @@ function readBack(html: string): string[] {
   h = h.replace(/<span class="w iw"[^>]*><img[^>]*><\/span>/g, '');
   h = h.replace(/<span class="w (tp|mw)"[^>]*><\/span>/g, '');
   const lines: string[] = [];
-  const re = /<div class="ln[^"]*" data-o="(\d+)">([\s\S]*?)<\/div>/g;
+  const re = /<div class="ln[^"]*" data-o="(\d+)"[^>]*>([\s\S]*?)<\/div>/g;
   let m: RegExpExecArray | null;
   while ((m = re.exec(h))) lines.push(unesc(m[2].replace(/<br>$/, '').replace(/<[^>]+>/g, '')));
   return lines;

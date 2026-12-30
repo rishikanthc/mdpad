@@ -291,6 +291,17 @@
 .ln.h1 .lm, .ln.h2 .lm, .ln.h3 .lm, .ln.h4 .lm { color: var(--tx-3); font-weight: 400; }
 
 /* ---- lists ---- */
+/* Source indentation remains intact for editing/copying. Add a visual step
+   and a quiet guide based on the parsed hierarchy, not whitespace guesses. */
+.ln.li[data-list-depth] { padding-left: calc(var(--list-level) * 0.9em); }
+.ln.li[data-list-depth]:not([data-list-depth="1"]) {
+  background-image: linear-gradient(var(--ui), var(--ui));
+  background-size: 1px 100%;
+  background-position: calc((var(--list-level) - 1) * 0.9em + 0.35em) 0;
+  background-repeat: no-repeat;
+}
+:is(.ed, .preview-ed).raw .ln.li[data-list-depth] { padding-left: 0; background-image: none; }
+
 .bu, .tk { position: relative; color: transparent; }
 .bu::before {
   content: '';
@@ -303,6 +314,11 @@
   border-radius: 50%;
   background: var(--tx-3);
 }
+.ln[data-list-style="1"] .bu::before {
+  width: 0.36em; height: 0.36em; margin-top: -0.18em;
+  background: transparent; border: 1px solid var(--tx-2); box-sizing: border-box;
+}
+.ln[data-list-style="2"] .bu::before { border-radius: 1px; background: var(--tx-2); }
 .ol { color: var(--tx-2); font-variant-numeric: tabular-nums; }
 .tk { cursor: pointer; display: inline-block; min-width: 1.3em; text-indent: 0; }
 .tk::before {

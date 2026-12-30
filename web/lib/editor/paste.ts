@@ -133,7 +133,7 @@ function normalizeLang(l?: string): string {
 /** HTML worth converting: real structure or formatting, not just styled text (code editors). */
 function isRich(html: string): boolean {
   return (
-    /<(h[1-6]|p|li|ul|ol|table|blockquote|pre|img|strong|em|del|s|a\s[^>]*href)[\s>]/i.test(html) ||
+    /<(h[1-6]|p|li|ul|ol|table|blockquote|pre|img|strong|em|del|s|mark|math|a\s[^>]*href)[\s>]/i.test(html) ||
     /<(b|i)[\s>]/i.test(html) ||
     /font-weight:\s*(bold|[6-9]00)|font-style:\s*italic|line-through/i.test(html)
   );
@@ -209,7 +209,7 @@ function block(el: Element, out: string[]) {
     const t = inline(el).replace(/\s*\n\s*/g, ' ').trim();
     if (t) out.push('#'.repeat(+tag[1]) + ' ' + t);
   } else if (tag === 'ul' || tag === 'ol') {
-    const l = list(el, 0);
+    const l = list(el);
     if (l) out.push(l);
   } else if (tag === 'blockquote') {
     const sub: string[] = [];
@@ -228,35 +228,59 @@ function block(el: Element, out: string[]) {
   } else blocks(el, out);
 }
 
-function list(el: Element, depth: number): string {
+function list(el: Element): string {
   const ordered = el.localName === 'ol';
   let n = +(el.getAttribute('start') ?? 1) || 1;
   const lines: string[] = [];
-  for (const li of el.children) {
-    if (li.localName !== 'li') continue;
-    const box = li.querySelector(':scope > input[type=checkbox], :scope > p > input[type=checkbox]') as HTMLInputElement | null;
-    const marker = (ordered ? `${n++}.` : '-') + ' ' + (box ? (box.checked || box.hasAttribute('checked') ? '[x] ' : '[ ] ') : '');
-    const pad = ' '.repeat(ordered ? marker.indexOf(' ') + 1 : 2);
-    let text = '';
-    const nested: string[] = [];
-    for (const c of li.childNodes) {
-      if (c instanceof Element && (c.localName === 'ul' || c.localName === 'ol')) nested.push(list(c, depth + 1));
-      else if (c instanceof Element && c.localName === 'input') continue;
-      else if (c instanceof Element && BLOCK.has(c.localName)) {
-        const sub: string[] = [];
-        block(c, sub);
-        text += (text ? '\n' : '') + sub.join('\n');
-      } else text += c.nodeType === 3 ? collapse(c.textContent ?? '') : inline(c as Element);
+  const visit = (parent: Element) => {
+    for (const child of parent.childNodes) {
+      if (!(child instanceof Element)) {
+        if (child.nodeType !== 3) continue;
+        const text = collapse(child.textContent ?? '').trim();
+        if (text) lines.push(text);
+        continue;
+      }
+      if (child.localName === 'li') {
+        const explicit = child.getAttribute('value');
+        if (ordered && explicit && /^-?\d+$/.test(explicit)) n = Number(explicit);
+        const box = child.querySelector(':scope > input[type=checkbox], :scope > p > input[type=checkbox]') as HTMLInputElement | null;
+        const prefix = (ordered ? `${n++}.` : '-') + ' ';
+        const marker = prefix + (box ? (box.checked || box.hasAttribute('checked') ? '[x] ' : '[ ] ') : '');
+        const parts: string[] = [];
+        blocks(child, parts);
+        const pad = ' '.repeat(prefix.length);
+        // Keep paragraphs, nested lists and following text in their original
+        // order. Blank lines preserve block boundaries within the parent item.
+        lines.push(marker + parts.join('\n\n').trim().replace(/\n(?=[^\n])/g, '\n' + pad));
+      } else if (child.localName === 'ul' || child.localName === 'ol') {
+        const sub = list(child);
+        if (sub) lines.push(lines.length ? sub.split('\n').map(line => '  ' + line).join('\n') : sub);
+      } else if (child.querySelector('li')) {
+        // Clipboard HTML may put web-component or styling wrappers between a
+        // list and its items. Traverse them instead of silently skipping them.
+        visit(child);
+      } else {
+        const parts: string[] = [];
+        block(child, parts);
+        lines.push(...parts);
+      }
     }
-    const body = text.trim().split('\n').join('\n' + pad);
-    lines.push(marker + body);
-    for (const sub of nested) if (sub) lines.push(sub.split('\n').map((l) => pad + l).join('\n'));
-  }
+  };
+  visit(el);
   return lines.join('\n');
 }
 
 function inline(el: Element): string {
   const tag = el.localName;
+  // Math renderers carry the original TeX alongside the visual glyph tree.
+  // Copy that source once, rather than concatenating the visual/accessibility
+  // representations into unreadable text.
+  const annotation = (tag === 'math' || el.classList.contains('katex') || el.classList.contains('katex-display'))
+    ? el.querySelector('annotation[encoding="application/x-tex"]') : null;
+  if (annotation) {
+    const tex = annotation.textContent?.trim();
+    if (tex) return el.classList.contains('katex-display') ? `$$${tex}$$` : `$${tex}$`;
+  }
   const kids = () => Array.from(el.childNodes).map((c) => (c.nodeType === 3 ? escape(collapse(c.textContent ?? '')) : c instanceof Element ? inline(c) : '')).join('');
   const style = (el.getAttribute('style') ?? '').toLowerCase();
   switch (tag) {
@@ -292,6 +316,7 @@ function inline(el: Element): string {
   const italic = tag === 'em' || tag === 'i' || /font-style:\s*italic/.test(style);
   const strike = tag === 's' || tag === 'del' || tag === 'strike' || /line-through/.test(style);
   const mono = /font-family:[^;]*(mono|courier|consolas|menlo)/.test(style);
+  if (tag === 'mark') s = wrap(s, '==');
   if (mono) s = wrap(s, '`');
   if (strike) s = wrap(s, '~~');
   if (italic) s = wrap(s, '*');

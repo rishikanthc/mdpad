@@ -1,0 +1,38 @@
+In Azul, parity control is the practice of counting how many total turns (picks) remain in the current round—modulo 4—so you can predict and manipulate which seat will be forced to take the final, unwanted clump of tiles from the center pool.
+Because the floor penalty track scales nonlinearly (-1, -1, -2, -2, -2, -3, -3, capping at -14 points for 7+ floor tiles), a single end-of-round miscalculation in a 4-player game can wipe out the value of two completed vertical columns (+14).
+1. The Pure Center Rule (Counting Distinct Colors)
+Once all factories are empty, every remaining draft pulls all tiles of one color from the center. Tile quantity no longer affects turn count—only the number of distinct colors (K) left in the center matters. If there are K colors in the center, the round ends in strictly K picks.
+Assuming there is one large "toxic" pile in the center that nobody wants (so every player peels off smaller safe colors first), you can map who eats that last pile immediately on your turn (K \in \{1, 2, 3, 4, 5\}):
+Distinct Colors in Center (K) on Your Turn	Pick Sequence (Seats relative to You)	Who Takes the Final (Toxic) Pile?
+K = 1	You (#1)	You (forced immediately)
+K = 2	You (#1) \to Left (#2)	Left (+1 seat)
+K = 3	You (#1) \to Left (#2) \to Across (#3)	Across (+2 seat)
+K = 4	You (#1) \to Left (#2) \to Across (#3) \to Right (#4)	Right (+3 seat)
+K = 5	You (#1) \to L (#2) \to A (#3) \to R (#4) \to You (#5)	You (5 \equiv 1 \pmod 4)
+	•	The K = 5 Trap: Players routinely see all 5 colors in the center—say {7 Black, 1 Red, 1 Blue, 1 Yellow, 1 White}—and casually take 1 Red, assuming someone else will get stuck with 7 Black. Because 5 \equiv 1 \pmod 4, taking a 1-tile lifeline when 5 colors sit in an empty-factory center hands the other three players the remaining three lifelines and wraps the 7 Black bomb right back onto your own lap on Pick #5. (In that spot, if 7 Black is inevitable and you actually have an open Row 4 or Row 5, taking 7 Black immediately on Pick #1 at least denies opponents free tempo if they also wanted Black, or avoids taking -1 overflow on Pick #1 plus 7 Black on Pick #5.)
+2. Active Parity Shifting (The Last-Factory Merge Trick)
+You cannot change K once all factories are empty, so parity control actually happens 1 to 2 factories earlier. Depending on which color you pull from a remaining factory, the leftover tiles either merge with colors already in the center or create new color groups, shifting the total remaining picks in the round by 1 or 2.
+Worked Example
+Suppose 1 Factory remains with {2 Red, 1 Blue, 1 Yellow}, and the Center holds {6 Black, 1 Red, 1 White} (3 colors). Nobody wants 6 Black. It is your turn:
+	•	Bad Draft — You take 1 Blue from the Factory:
+	•	2 Red and 1 Yellow slide into the center. The 2 Red merges with the 1 Red already there; only 1 Yellow is a new color.
+	•	The center now has 4 colors: {6 Black, 3 Red, 1 White, 1 Yellow} (0 factories left).
+	•	Picks remaining after you: Left (#1), Across (#2), Right (#3), You (#4). By merging Red, you accidentally stuck yourself with 6 Black.
+	•	Good Draft — You take 2 Red from the Factory:
+	•	1 Blue and 1 Yellow slide into the center. Neither was in the center, adding 2 new colors.
+	•	The center now has 5 colors: {6 Black, 1 Red, 1 White, 1 Blue, 1 Yellow} (0 factories left).
+	•	Picks remaining after you: Left (#1), Across (#2), Right (#3), You (#4 — last safe tile), Left (#5 — eats 6 Black). You shifted the round length by +1 pick and pushed the bomb onto your left-hand neighbor.
+	•	Checkmate Draft — You take 1 Red from the Center (leaving the Factory intact):
+	•	The center drops to {6 Black, 1 White} (2 colors), and the remaining factory {2 Red, 1 Blue, 1 Yellow} (3 colors) now shares zero colors with the center.
+	•	Disjoint-Pool Invariance: Whenever a final factory and the center share no colors (C_{\text{center}} \cap C_{\text{factory}} = \emptyset), no merging can occur—every remaining move strictly reduces total picks T = \vert{}C_{\text{center}}\vert{} + \vert{}C_{\text{factory}}\vert{} by 1.
+	•	Here, T = 2 + 3 = 5 picks remain starting on Left's turn—no matter whether Left takes 1 White from the center or cracks the factory. Because 5 \equiv 1 \pmod 4, Left is mathematically locked into taking Pick #5 (6 Black) unless another player volunteers to take Black early.
+3. Why 4-Player Produces Worse Collapses Than 2-Player
+In 2-player Azul (20 tiles/round), a single color averages 4 tiles per round, and you act every 2nd turn. In 4-player Azul (36 tiles/round), a single color averages 7.2 tiles and routinely spikes to 9–11 tiles in a round.
+When four or five factories each shed 1–2 tiles of an awkward color into the center, a 6- to 8-tile monochrome clump forms alongside several 1-tile "lifeline" remnants. Because three opponents draft before your turn comes back, three lifelines vanish in a single orbit—collapsing a seemingly harmless center straight onto the 4th seat for -11 (6 floor tiles) or -14 (7+ floor tiles).
+4. Keeping Pattern Line 1 or 2 as an "Emergency Valve"
+Early in a 4-player round, newer players eagerly fill Pattern Lines 1 and 2 with cheap 1- and 2-tile grabs just to feel productive. Doing so removes your ability to navigate end-of-round parity traps in two ways:
+	1.	Lifeline Sink: To survive a parity battle (like taking 1 Red from the center in the checkmate example above), you often need to draft a random 1-tile color late in the round. If Rows 1 and 2 are already full and Rows 3–5 hold other colors, taking that 1-tile lifeline costs you -1 or -2 on the floor. Keeping Row 1 empty lets you burn a 1-tile lifeline cleanly and score wall adjacency on it.
+	2.	Damage Mitigation Buffer: If you count ahead with 2 factories left and see that parity is going to stick you with a 5-tile Black clump regardless, compare having Row 2 open vs. locked:
+	•	Row 2 Locked (no legal slot for Black): All 5 tiles hit the floor (-1 -1 -2 -2 -2 = -8 points, or -11 if you already hold the -1 first-player marker).
+	•	Row 2 Open (Black still legal on Row 2): 2 Black tiles slot into Pattern Line 2 (scoring +1 to +4 on the wall), and only 3 overflow to the floor (-1 -1 -2 = -4 points).
+Holding that single 2-tile pattern line open until the center pool clarifies typically saves 6 to 9 net points whenever a round turns toxic.

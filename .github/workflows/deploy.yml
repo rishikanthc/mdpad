@@ -77,6 +77,10 @@ jobs:
           node tests/highlight.mjs webkit
           node tests/inline-math.mjs
           node tests/inline-math.mjs webkit
+          node tests/paste-lists.mjs
+          node tests/paste-lists.mjs webkit
+          node tests/list-hierarchy.mjs
+          node tests/list-hierarchy.mjs webkit
           node tests/diagram-layout.mjs
           node tests/diagram-layout.mjs webkit
       - name: Verify read-only lock and document zoom
