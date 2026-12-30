@@ -16,6 +16,23 @@ try {
  const start=async()=>{await page.mouse.move(376,350);await page.mouse.down();await page.mouse.move(376,390,{steps:5});await page.locator('.toc-scrubber').waitFor()};
  let before=await scroll();await start();await page.mouse.move(376,510,{steps:8});assert.equal(await scroll(),before);await page.mouse.up();assert.equal(await page.locator('.toc-scrubber').count(),0);assert.equal(await scroll(),before);
  await start();await page.mouse.move(376,510,{steps:8});const label=await page.locator('.toc-scrubber .chosen .heading-text').innerText();await page.mouse.move(290,510);assert(await page.locator('.toc-scrubber').evaluate(e=>e.classList.contains('armed')));await page.mouse.up();await page.waitForTimeout(200);assert(await scroll()>before);assert.notEqual(label,'Section 1');
+ // The visible right side of the panel must commit too, not just its center.
+ before=await scroll();await start();
+ const panel=await page.locator('.toc-scrubber').boundingBox();
+ await page.mouse.move(panel.x+panel.width-8,panel.y+panel.height/2);
+ const destination=await page.locator('.toc-scrubber .chosen .heading-text').innerText();
+ await page.mouse.up();await page.waitForTimeout(200);
+ const headingTop=await page.locator('.ed .ln').filter({hasText:destination}).first().evaluate(el=>el.getBoundingClientRect().top-document.querySelector('.scroll').getBoundingClientRect().top);
+ assert(Math.abs(headingTop-80)<3,`release inside panel should land on ${destination}, got y=${headingTop}`);
+ // A focused editor can recheck its caret after an iOS keyboard/viewport change.
+ // Navigation must move that anchor too, rather than snapping back to the old caret.
+ await page.evaluate(()=>{window.mdpad.ed.focus();window.mdpad.ed.select(0)});
+ await page.waitForTimeout(100);await start();await page.mouse.move(290,510,{steps:8});
+ const focusedDestination=await page.locator('.toc-scrubber .chosen .heading-text').innerText();
+ await page.mouse.up();await page.evaluate(()=>window.mdpad.ed.ensureCaretVisible());await page.waitForTimeout(200);
+ const focusedTop=await page.locator('.ed .ln').filter({hasText:focusedDestination}).first().evaluate(el=>el.getBoundingClientRect().top-document.querySelector('.scroll').getBoundingClientRect().top);
+ assert(Math.abs(focusedTop-80)<3,`focused release should stay on ${focusedDestination}, got y=${focusedTop}`);
+ await page.evaluate(()=>document.activeElement?.blur());
  // Keep scrubbing after entering the panel, in both directions.
  before=await scroll();await start();await page.mouse.move(290,390);
  const inside=Number((await page.locator('.toc-scrubber header span').innerText()).split('/')[0]);

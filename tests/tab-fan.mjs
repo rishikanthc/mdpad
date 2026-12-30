@@ -93,10 +93,13 @@ try {
   await page.setViewportSize({width:390,height:844});await page.reload();await page.waitForSelector('.scroll.ready');
   await hold();p=await center(page.locator('.card').last());await page.mouse.move(p.x,p.y);
   const index=()=>page.locator('.tab-fan h2').innerText().then(t=>Number(t.split(' ').at(-1)));
+  await page.evaluate(()=>window.fanSlots=[...document.querySelectorAll('.card')]);
   const initialIndex=await index();await page.waitForTimeout(1000);const slow=await index();
   await page.waitForTimeout(2200);const fastStart=await index();await page.waitForTimeout(1000);const fastEnd=await index();
   assert(fastEnd-fastStart > slow-initialIndex+3,'sustained edge hold accelerates');
   assert.equal(await page.locator('.card').count(),5,'DOM and card density stay bounded');
+  assert(await page.evaluate(()=>[...document.querySelectorAll('.card')].every((card,i)=>card===window.fanSlots[i])),'slots stay under the finger instead of recycling and sliding across it');
+  assert(await page.locator('.fan-page').evaluate(el=>Number(getComputedStyle(el).opacity)>0),'fast browsing never blanks the preview');
   p=await center(page.locator('.card').nth(2));await page.mouse.move(p.x,p.y);
   const stopped=await index();await page.waitForTimeout(700);assert.equal(await index(),stopped,'moving inward brakes immediately');
   await page.waitForFunction(()=>!document.querySelector('.fan-loading'));

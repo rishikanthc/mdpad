@@ -42,12 +42,32 @@ try {
   assert.equal(await page.getByRole('button',{name:'Reset zoom'}).textContent(),'50%');
   assert(await page.getByRole('button',{name:'Zoom out',exact:true}).isDisabled());
   await page.getByRole('button',{name:'Reset zoom'}).click();
+  // Keep the exact point in the middle of a long note fixed through zoom/reset.
+  await page.locator('.scroll').evaluate(s=>s.scrollTop=1100);
+  const anchor=await page.evaluate(()=>{
+    const s=document.querySelector('.scroll'), y=s.getBoundingClientRect().top+s.clientHeight/2;
+    const lines=[...document.querySelectorAll('.ed .ln')];
+    const index=lines.findIndex(el=>{const r=el.getBoundingClientRect();return r.top<=y&&r.bottom>y});
+    const r=lines[index].getBoundingClientRect();return {index,fraction:(y-r.top)/r.height};
+  });
+  const assertAnchor=async()=>{
+    const drift=await page.evaluate(({index,fraction})=>{
+      const s=document.querySelector('.scroll'),r=document.querySelectorAll('.ed .ln')[index].getBoundingClientRect();
+      return r.top+r.height*fraction-s.getBoundingClientRect().top-s.clientHeight/2;
+    },anchor);
+    assert(Math.abs(drift)<3,`zoom keeps middle content in place, drift=${drift}`);
+  };
+  for(let i=0;i<5;i++){await page.getByRole('button',{name:'Zoom in',exact:true}).click();await assertAnchor();}
+  await page.getByRole('button',{name:'Reset zoom'}).click();await assertAnchor();
+  await page.locator('.scroll').evaluate(s=>s.scrollTop=0);
   if(!isWebkit) {
     const cdp=await context.newCDPSession(page);
+    await page.locator('.scroll').evaluate(s=>s.scrollTop=1100);
     await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:130,y:250},{x:230,y:250}]});
     await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:65,y:250},{x:295,y:250}]});
     await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
-    assert.equal(await page.getByRole('button',{name:'Reset zoom'}).textContent(),'200%','pinch clamps at 200%');
+    assert.equal(await page.getByRole('button',{name:'Reset zoom'}).textContent(),'172%','pinch scales gradually');
+    await assertAnchor();
     await page.locator('.scroll').evaluate(s=>s.scrollLeft=0);
     await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:300,y:400}]});
     for(let x=270;x>=90;x-=30)await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x,y:400}]});
@@ -89,8 +109,8 @@ try {
   await desktop.getByRole('menuitemcheckbox',{name:'Lock read-only mode'}).click();
   await desktop.mouse.move(700,250);
   await desktop.keyboard.down('Control');await desktop.mouse.wheel(0,-200);await desktop.keyboard.up('Control');
-  await desktop.waitForFunction(()=>document.querySelector('.ed').style.zoom==='2');
-  assert.equal(await desktop.getByRole('button',{name:'Reset zoom'}).textContent(),'200%','Ctrl-wheel zooms desktop document');
+  await desktop.waitForFunction(()=>Number(document.querySelector('.ed').style.zoom)>1);
+  assert.equal(await desktop.getByRole('button',{name:'Reset zoom'}).textContent(),'116%','Ctrl-wheel is gradual rather than jumping to the limit');
   await desktop.locator('.scroll').evaluate(s=>{s.scrollTop=0;s.scrollLeft=0;});
   await desktop.locator('.ln.h1').dblclick();
   assert.equal(await desktop.getByRole('button',{name:'Reset zoom'}).textContent(),'100%');

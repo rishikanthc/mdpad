@@ -1153,7 +1153,7 @@
 {#if pop}<button class="scrim" aria-label="Close" onclick={() => (pop = '')}></button>{/if}
 
 {#if ready && outline.length && !fan && !browsingTabs && !pop && !drawer && !dictating}
-  <ContentsScrubber connectEdge={(node) => touchTabs?.attachEdge(node)} headings={outline} locate={() => ed.offsetAtY(window.innerHeight * .33)} onbrowse={toggleOutline} onjump={(h) => { ed.scrollToOffset(h.off); drawer = false; }} />
+  <ContentsScrubber connectEdge={(node) => touchTabs?.attachEdge(node)} headings={outline} locate={() => ed.offsetAtY(window.innerHeight * .33)} onbrowse={toggleOutline} onjump={(h) => { ed.select(h.off, h.off, false); ed.scrollToOffset(h.off); drawer = false; }} />
 {/if}
 
 {#if ready && showContents}

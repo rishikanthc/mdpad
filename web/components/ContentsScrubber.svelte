@@ -10,6 +10,11 @@
   let pointer = -1, originX = 0, originY = 0, lastY = 0, position = 0, lastTime = 0;
   let moved = false, frame = 0, previous = 0, edgeSince = 0;
   let handle: HTMLButtonElement;
+  let panel = $state<HTMLElement>();
+  function insidePanel(x: number, y: number) {
+    const box = panel?.getBoundingClientRect();
+    return !!box && x >= box.left && x <= box.right && y >= box.top && y <= box.bottom;
+  }
   const tree = $derived.by(() => {
     const ancestors: Heading[] = [];
     return headings.map(h => {
@@ -57,9 +62,7 @@
     }
     if (!active && Math.abs(e.clientY - originY) < 8) return;
     if (!active) { active = true; moved = true; previous = performance.now(); frame = requestAnimationFrame(tick); }
-    const inward = innerWidth - e.clientX;
-    // Hysteresis makes returning to the edge a reliable cancellation gesture.
-    armed = inward >= (armed ? 44 : 64);
+    armed = insidePanel(e.clientX, e.clientY);
     // Horizontal position controls commitment; vertical movement always scrubs.
     const dy = e.clientY - lastY;
     const velocity = Math.abs(dy) / Math.max(16, e.timeStamp - lastTime);
@@ -69,7 +72,9 @@
   function up(e: PointerEvent) {
     if (e.pointerId !== pointer) return;
     e.preventDefault(); e.stopPropagation();
-    const target = active && armed ? headings[selected] : null;
+    // Use the release location itself, including the entire visible panel.
+    // A final pointerup need not have a preceding pointermove at that position.
+    const target = active && insidePanel(e.clientX, e.clientY) ? headings[selected] : null;
     stop(); if (target) onjump(target);
   }
   onMount(() => {
@@ -84,7 +89,7 @@
 <button bind:this={handle} class="toc-edge" class:engaged={active} aria-label="Scrub contents" title="Slide vertically to browse sections; slide inward and release to jump" onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={stop} onlostpointercapture={stop} oncontextmenu={e => e.preventDefault()} onclick={e => { if (e.detail === 0 || !moved) onbrowse(); }}><span></span></button>
 {#if active}
   <div class="toc-shade" aria-hidden="true"></div>
-  <section class="toc-scrubber" class:armed aria-label="Section preview">
+  <section bind:this={panel} class="toc-scrubber" class:armed aria-label="Section preview">
     <header>Contents <span>{selected + 1} / {headings.length}</span></header>
     <div class="parent-path" title={tree[selected]?.parents}>{tree[selected]?.parents || 'Top-level sections'}</div>
     <ol>

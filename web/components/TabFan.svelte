@@ -39,7 +39,7 @@
   $effect(() => {
     const id = chosen;
     let stale = false;
-    loading = true; excerpt = '';
+    loading = true;
     const show = (value: string) => {
       if (stale) return;
       excerpt = value.slice(0, 12000);
@@ -56,7 +56,7 @@
         if (previewCache.size >= 32) previewCache.delete(previewCache.keys().next().value!);
         previewCache.set(id, text); show(text);
       }).catch(() => show('Preview unavailable. Your note is unchanged.'));
-    }, 120) : 0;
+    }, 180) : 0;
     return () => { stale = true; clearTimeout(timer); };
   });
   $effect(() => {
@@ -74,10 +74,10 @@
     lastFrame = now;
     const elapsed = now - edgeSince;
     if (elapsed >= 500) {
-      // Ease from deliberate steps to 12 notes/sec. Never skip a note or
+      // Ease from deliberate steps to 10 notes/sec. Never skip a note or
       // carry momentum after moving inward, reversing, cancelling or releasing.
       const ramp = Math.min(1, (elapsed - 500) / 2400);
-      const rate = 2.5 + 9.5 * ramp * ramp * (3 - 2 * ramp);
+      const rate = 2.5 + 7.5 * ramp * ramp * (3 - 2 * ramp);
       cruising = rate >= 7;
       distance += dt * rate;
       if (distance >= 1) {
@@ -178,7 +178,8 @@
     <div class="position" style:top={`${bottom - 60}px`} aria-hidden="true"><span style:left={`${selected / (ids.length - 1) * 100}%`}></span></div>
   {/if}
   <div class="track" aria-hidden="true">
-    {#each slots as id, k (id)}
+    <!-- Keep physical slots stationary while the note window advances. -->
+    {#each slots as id, k (k)}
       <div class="card" class:flicking={flick?.id === id} class:close-ready={flick?.id === id && flick.armed} style:translate={flick?.id === id ? `0 -${flick.lift}px` : undefined} class:chosen={!cancelled && id === chosen} style:left={`${px(k) - left}px`} style:top={`${py(k)}px`} style:--angle={`${(k - (count - 1) / 2) * 5}deg`}>
         <span class="number">{flick?.id === id && flick.armed ? '×' : start + k + 1}</span><span class="lines">{names[id] || 'Untitled'}</span>
         {#if id === active}<i></i>{/if}
@@ -192,8 +193,8 @@
 <style>
   .fan-veil { position: fixed; inset: 0; z-index: 80; background: var(--bg); touch-action: none; }
   .tab-fan { position: fixed; inset-block: 0; z-index: 81; pointer-events: none; color: var(--tx); font-family: var(--sans); -webkit-user-select: none; user-select: none; }
-  .fan-page { position: fixed; z-index: 81; top: max(80px, calc(56px + env(safe-area-inset-top))); bottom: 170px; left: 0; right: 0; overflow: hidden; pointer-events: none; mask-image: linear-gradient(#000 85%, transparent); -webkit-user-select: none; user-select: none; }
-  .fan-page.loading { opacity: 0; }
+  .fan-page { position: fixed; z-index: 81; top: max(80px, calc(56px + env(safe-area-inset-top))); bottom: 170px; left: 0; right: 0; overflow: hidden; pointer-events: none; transition: opacity 160ms ease; mask-image: linear-gradient(#000 85%, transparent); -webkit-user-select: none; user-select: none; }
+  .fan-page.loading { opacity: .45; }
   .fan-document { padding-top: 16px; padding-bottom: 0; min-height: 0; }
   .fan-status { position: fixed; left: max(24px, env(safe-area-inset-left)); right: max(24px, env(safe-area-inset-right)); top: max(16px, env(safe-area-inset-top)); display: flex; align-items: center; justify-content: space-between; gap: 16px; color: var(--tx-2); font: 11px var(--sans); }
   small { font-size: 9px; letter-spacing: .06em; color: var(--tx-3); }
@@ -215,6 +216,6 @@
   .position span { position: absolute; top: -2px; width: 6px; height: 6px; transform: translateX(-50%); border-radius: 50%; background: var(--accent); transition: left 80ms linear; }
   @keyframes card-appear { from { opacity: 0; } }
   @media (min-width: 64rem) { .fan-page { left: 540px; bottom: 24px; } }
-  @media (prefers-reduced-motion: reduce) { .card, .position span { transition: none; animation: none; } }
+  @media (prefers-reduced-motion: reduce) { .card, .position span, .fan-page { transition: none; animation: none; } }
 
 </style>
