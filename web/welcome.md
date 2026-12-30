@@ -1,82 +1,103 @@
 # Welcome to mdpad
 
-**A quiet place to think, write, and make something worth sharing.**
+mdpad is a Markdown scratchpad. Basically, open it and start writing. You can have several notes open in tabs, paste Markdown, dictate, and export when you're done. It's free and open source, and runs in your browser without an account.
 
-mdpad is a free, open-source Markdown scratchpad. Open it, start writing, and let a loose thought become a note, an outline, or a finished document. Formatting appears as you type; move your cursor into it to edit the Markdown underneath.
+The idea is ephemeral notes and export for publishing. Open a tab for something you're working on, use it, and close it when you're done. If you need to keep it or share it, export it as Markdown or a document.
 
-## A scratchpad, with a way out
+Ephemeral doesn't mean the app deletes your notes after a while. They save automatically and stay between visits. But they live in your browser, on your device. There's no automatic sync, and clearing browser data can remove them. Keep an exported copy of anything important.
 
-Think of your tabs as sheets of working paper: quick, temporary spaces for ideas, meeting notes, experiments, and drafts. You don't need to decide where something belongs before you write it.
+## Writing
 
-**Ephemeral is a way of working, not an expiry timer.** Notes save automatically in this browser and stay between visits. There is no account or automatic device sync. When a draft matters, export it. When it's ready for an audience, turn it into a document you can share or publish elsewhere.
+Press **+** for a new note. You can also edit this welcome note.
 
-Browser storage isn't a permanent archive. Clearing site data, changing browsers, or browser storage cleanup can leave your notes behind. Keep exported copies of anything you want to preserve.
+Type or paste Markdown and it renders as you go. Move the cursor into formatted text to edit the Markdown underneath. There are examples below for headings, lists, tables, code, math, and Mermaid diagrams.
 
-## Make yourself at home
+On mobile, the bottom bar has the tab dot, **+**, **Contents**, **Copy Markdown**, **Dictation**, and **More (⋯)**. It hides when the keyboard is open. Dismiss the keyboard to get it back.
 
-This welcome note is editable. Try changing a sentence, or press **+** for a clean tab and keep this guide nearby.
+Text size, font, spacing, and theme are in **More**. There's also **Show all markup** if you want to see the source throughout the note. **Focus mode** hides some of the surrounding UI while typing. **Typewriter scrolling** keeps the line you're editing near the middle of the screen.
 
-On mobile, the bottom bar brings together the **dot** for browsing tabs, **+** for a new note, **Contents**, **Copy Markdown**, **Dictation**, and **More (⋯)**. It steps out of the way while the keyboard is open. Dismiss the keyboard to reveal it again.
+## Getting around tabs
 
-Open **More** to adjust text size, choose serif or sans-serif type, change spacing or theme, and find export options. **Focus mode** quiets the surrounding interface; **typewriter scrolling** keeps the current line near the middle as you write. **Show all markup** reveals the Markdown source throughout the note.
+There isn't a fixed tab limit. Create as many as you need, subject to your device and browser storage. The **+** button stays visible even when there are lots of tabs.
 
-For longer notes, **Contents** lists your headings. Choose one to jump straight to that section—including any section of this guide.
+Tap the **dot** on mobile, or the tab-browser button on desktop/tablet, to open the tabs list. You can search it, select a note, or press and hold a row to drag it into a different position. The list scrolls at its edges while you drag. The **×** closes a tab after confirmation.
 
-## Move between ideas
+A few other ways to navigate:
 
-Each tab is a separate note. There is no fixed limit on how many tabs you can create; practical capacity depends on your device and browser storage.
+- **Swipe left or right** on mobile to move to the next or previous note. On the last note, pull left a little further and release at **Release to create** to open a new tab.
+- **Hold the mouse wheel down** over the note, then move up or down or roll the wheel to browse tabs. Release to switch. Escape cancels.
+- **Swipe horizontally with two fingers** on a trackpad to change tabs.
+- **Alt N** creates a tab; **Alt W** closes one. **Alt 1–9** selects the first nine tabs, and **Alt 0** selects the tenth.
 
-- **Browse:** tap the single dot on mobile, or the tab-browser button on desktop/tablet, to open a compact, searchable list. Choose a note to jump to it. Press and hold a row, drag it up or down, and release to reorder your tabs. The list scrolls at its edges while you drag. Use the × beside a note to close it after confirmation.
-- **Swipe:** drag left for the next note and right for the previous one. On the last note, pull left beyond the resistance and release at the “Release to create” cue to make a new tab.
-- **Scroll a wide table:** while editing a table, a horizontal drag scrolls its columns. Start a tab swipe outside that table. Tap to place the cursor, or use a native long press for finer positioning and selection.
-- **Surf with a mouse:** press and hold the scroll wheel—the middle mouse button—over the note. Move the mouse up or down, or roll the wheel, to preview tabs. Release to choose; press Escape to cancel.
-- **Use a trackpad:** swipe horizontally with two fingers to move between notes.
+### The hold-and-slide tab browser
 
-On a keyboard, **Alt N** creates a tab, **Alt W** closes one, and **Alt 1–9** jumps to the first nine tabs (**Alt 0** selects the tenth). You can also close a tab from More. The **+** button stays available even when the tab strip is full.
+There's also a hold-and-slide tab browser. It's experimental; the regular tabs list is still there.
 
-## Speak, type, and keep your place
+Briefly hold the tab dot or tab-browser button, then slide onto a card without releasing. You get a larger preview of that note using the same formatting as the editor. Release to open it. Move back to the button where you started and release to cancel. Escape works too.
 
-Use **Dictation** to turn speech into text. The first time, open its settings, choose a language, and enable it. The speech model needs an initial download, and your browser will ask for microphone access. Recognition runs on your device; once its model is saved, dictation can work offline too.
+For a few tabs, the cards stay close together so you don't have to reach across the screen. With lots of tabs, holding at either end keeps moving through them and gradually speeds up. Move back into the row to stop advancing.
 
-Place the cursor where you want the words, then start recording. Speech goes at that position, not automatically at the end of the note. On mobile, starting dictation leaves the keyboard closed. Tap the text when you want to type, correct a phrase, or move the insertion point; you can alternate speaking and typing during a recording.
+You can also close a tab from here. Move onto its card, **flick upwards and release**. There's no confirmation for this gesture. Pull back into the row before releasing to cancel, or use **Undo within four seconds** after closing. You can't close the last tab, or close tabs while read-only mode is on.
 
-Press **Stop**, **Alt R**, or **Escape** to finish. **Alt R** also starts recording once dictation is enabled. A recording with no speech ends quietly. Switching notes stops the recording so words don't spill into another tab.
+## Contents and section navigation
 
-## Read without accidental edits
+**Contents** lists the headings in your note. Select one to jump to that section.
 
-Choose **Lock read-only mode** in More when you want to read. The lock applies across your tabs and stays on when you reopen mdpad. Copying and exporting still work; choose **Unlock editing** in More to write again.
+The right-edge swipe control is another experiment. The idea is similar to scrolling with a watch crown, except you're moving your finger vertically:
 
-While locked, pinch the note or use the **− / percentage / +** controls to zoom from **50% to 200%**. On desktop, Ctrl + scroll or a trackpad pinch also zooms. Double-tap or double-click the note—or press the percentage—to return to **100%**. Zoomed notes can be panned horizontally without switching tabs.
+1. Start on the slim handle at the right edge and move up or down to browse the headings. Your note stays where it is for now.
+2. Move left into the Contents panel. You can keep moving vertically inside it to adjust the selection.
+3. Release inside to jump to the highlighted section. If you don't want to jump, return to the right edge and release.
 
-## Keep it close, even offline
+Faster swipes move through more headings. Holding near the top or bottom of the screen continues browsing. Branch lines and the parent heading path help distinguish sections from subsections. You can also just tap the handle to open the regular Contents list.
 
-You can use mdpad in a browser tab or install it as an app—a **PWA**—with its own icon and window.
+## Dictation
 
-On iPhone or iPad, open it in Safari and use **Share → Add to Home Screen**. In other supported browsers, use **Install mdpad** in More or the browser's install menu.
+You can alternate between speaking and typing. Dictation inserts at your cursor, rather than always adding text to the end of the note. You can type corrections or move the cursor during a recording, then continue speaking from that position.
 
-Before going offline, open More while connected and wait for **Ready offline**. Then you can reopen the app, write, render math and diagrams, and export documents without a connection. Dictation has its own model download. New images linked from the web still need a connection; paste or upload images to keep them on this device.
+On first use, open Dictation settings, choose a language, and enable it. Enabling it downloads a speech model of about **32–34 MB**, depending on the language, plus about **3 MB** for the speech engine and voice detector. Nothing downloads until you enable it. Your browser also asks for microphone permission. Recognition runs on your device. Once the model is saved, it can work offline too.
 
-Installation doesn't add sync or make a backup. Your notes belong to the browser and device where you wrote them. App updates download in the background; if you're already working, an available update can wait until you're ready.
+Use the microphone button to start. On mobile, this doesn't bring up the keyboard; tap the text when you want to type. **Stop**, **Alt R**, or **Escape** ends recording. **Alt R** also starts it once enabled. Switching notes stops the recording. If no speech is detected, it ends quietly.
 
-## From rough note to published document
+## Read-only mode and zoom
 
-Use **Copy Markdown** for text you want to paste into another writing or publishing tool. Copy commands use your selected text when there is a selection; otherwise they use the whole note.
+Open **More → Lock read-only mode** when you want to read without accidentally editing. It applies across tabs and stays on when you reopen mdpad. Copying and exporting still work. Choose **Unlock editing** to write again.
 
-More offers several ways to take your work with you:
+While locked, pinch to zoom between **50% and 200%**, or use the **− / percentage / +** controls. On desktop, Ctrl + scroll or a trackpad pinch also zooms. Double-tap or double-click the note to reset to **100%**. Pressing the percentage does the same thing.
 
-| Format | Useful for |
+You can pan a zoomed note horizontally without switching tabs.
+
+## Wide tables
+
+Drag horizontally across a table to scroll its columns together. In edit mode, tap to place the cursor, or use the device's native long press for more precise positioning and selection. Start a tab swipe outside the table.
+
+## Copying and exporting
+
+Use **Copy Markdown** to paste into another app. If you have text selected, it copies that selection; otherwise it copies the whole note.
+
+The export options are in **More**:
+
+| Format | Use |
 |:--|:--|
-| Markdown | Keeping editable source or moving text into another tool |
-| PDF | Sharing a finished document with fixed pages |
-| EPUB | Reading a reflowable document on a phone or e-reader |
-| DOCX | Continuing to edit in Word-compatible software |
-| LaTeX (.zip) | Taking a project into a separate TeX publishing workflow |
+| Markdown | Keep the source or move it to another editor or publishing tool |
+| PDF | Share a document with fixed pages |
+| EPUB | Read on a phone or e-reader |
+| DOCX | Continue editing in Word-compatible software |
+| LaTeX (.zip) | Continue in a TeX workflow |
 
-Exports are generated on your device. PDF and EPUB use your typography and spacing choices and include available images, math, and diagrams. A Markdown download contains text and image references, not a bundle of uploaded image files; choose a document export when you need an embedded reading copy.
+Exports are generated on your device. PDF and EPUB use your typography and spacing settings and include available images, math, and diagrams. Markdown export contains text and image references, not a bundle of uploaded image files.
 
-For more about the project and how your notes are stored, open **More → About mdpad**. **More → Keyboard shortcuts** lists the editing commands. On Windows and Linux, use Ctrl where a formatting shortcut shows ⌘ on a Mac.
+## Installing and using offline
 
-## A little Markdown to try
+You can install mdpad as a PWA so it opens in its own window. On iPhone or iPad, open it in Safari and choose **Share → Add to Home Screen**. In other supported browsers, use **Install mdpad** in More or the browser's install menu.
+
+Before going offline, open More while connected and wait for **Ready offline**. You can then reopen the app, write, render diagrams and math, and export without a connection. Dictation needs its separate model download. New images linked from the web still need a connection; pasted or uploaded images are stored locally.
+
+Installing doesn't add sync or make a backup. Your notes stay in your browser, on your device. Updates download in the background and can wait while you're working.
+
+This same guide is in **More → About mdpad**. **More → Keyboard shortcuts** has the editing shortcuts. Use Ctrl on Windows and Linux where a formatting shortcut shows ⌘ on a Mac.
+
+## Markdown examples
 
 The examples below are part of this note. Click or tap into formatted text to see its source, edit it, then move away to see the result.
 
@@ -88,13 +109,13 @@ Write **bold**, *italic*, ~~struck-through~~, and `inline code`. Link to [mdpad]
 - Press Enter to continue it.
 - Use Tab or Shift Tab to indent or outdent.
 
-1. Capture a thought.
-2. Shape the draft.
-3. Export something worth keeping.
+1. Write a note.
+2. Edit it.
+3. Export it.
 
-- [x] Open a place to write
-- [ ] Try a fresh tab
-- [ ] Export your first note
+- [x] Create a note
+- [ ] Review the note
+- [ ] Export a copy
 
 > A blockquote starts with `>`.
 
@@ -106,8 +127,8 @@ Write **bold**, *italic*, ~~struck-through~~, and `inline code`. Link to [mdpad]
 Put code between lines of three backticks, with a language name after the opening fence:
 
 ```javascript
-const thought = 'Start small.';
-console.log(thought);
+const message = 'Hello';
+console.log(message);
 ```
 
 Inline math fits into a sentence: $e^{i\pi} + 1 = 0$. Put math between lines of `$$` for a display equation:
@@ -122,9 +143,8 @@ Use a fenced `mermaid` block to draw a diagram. Click the diagram to edit its co
 
 ```mermaid
 flowchart LR
-    A[A thought] --> B[A few notes]
-    B --> C[A first draft]
-    C --> D[Export and share]
+    A[Write] --> B[Edit]
+    B --> C[Export]
 ```
 
 ### Images and footnotes

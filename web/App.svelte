@@ -9,11 +9,14 @@
   import * as store from './lib/store';
   import { canShareFile, downloadFile } from './lib/file-delivery';
   import Contents from './components/Contents.svelte';
+  import ContentsScrubber from './components/ContentsScrubber.svelte';
   import { TouchTabs } from './lib/navigation/touch-tabs';
   import { LiveInsertion } from './lib/dictation/live';
   import Dictation from './components/Dictation.svelte';
   import PwaStatus from './components/PwaStatus.svelte';
   import TabBrowser from './components/TabBrowser.svelte';
+  import TabFan from './components/TabFan.svelte';
+  import { holdTabs } from './lib/navigation/hold-tabs';
   import TableScrollbar from './components/TableScrollbar.svelte';
   import TabDots from './components/TabDots.svelte';
   import TabSwitcher from './components/TabSwitcher.svelte';
@@ -36,6 +39,21 @@
   let settings = $state(store.loadSettings());
   let outline = $state<Heading[]>([]);
   let browsingTabs = $state(false);
+  let fanWasm: ArrayBuffer;
+  async function createFanPreview(root: HTMLDivElement) {
+    const parser = await loadZmd(fanWasm);
+    parser.init(OPT_ALL);
+    const preview = new Editor(root, parser, { scroller: root.parentElement!, image: imageSource });
+    preview.readOnly = true;
+    root.classList.replace('ed', 'preview-ed');
+    return preview;
+  }
+  let fan = $state<{ anchor: HTMLElement; pointerId: number } | null>(null);
+  function holdBrowse(anchor: HTMLElement, pointerId: number) {
+    if (!ready || closingFlick || switching || previewing || dictating || browsingTabs) return;
+    pop = ''; drawer = false; typing = false;
+    fan = { anchor, pointerId };
+  }
   let tabsAnchor = $state<HTMLElement>();
   function browseTabs() {
     tabsAnchor = document.querySelector<HTMLElement>('.tabs .browse') ?? undefined;
@@ -49,6 +67,9 @@
   let pop = $state<'' | 'copy' | 'more' | 'image'>('');
   let toolbarWidth = $state(0);
   let toastMsg = $state('');
+  let closedNote = $state<{ id: string; index: number; title: string; note: store.Saved } | null>(null);
+  let closeUndoTimer = 0;
+  let closingFlick = false;
   let exportStatus = $state('');
   let exportError = $state('');
   let exportFile = $state<File>();
@@ -60,7 +81,7 @@
   let updateState = $state({ message: '', ready: false });
   let applyUpdate = $state<() => void>(() => {});
   async function prepareReload() {
-    if (!ready || busy || switching || touchTabs?.busy || previewing || dictating || !dictation?.canReload() || exportStatus || sharing || exportFile || pop === 'image' || keepingImages) return false;
+    if (!ready || busy || switching || touchTabs?.busy || previewing || fan || dictating || !dictation?.canReload() || exportStatus || sharing || exportFile || pop === 'image' || keepingImages) return false;
     const id = tabs.active;
     const text = ed.value;
     // Flush actual edits, including an autosave already in flight. Do not write
@@ -274,7 +295,7 @@
   const swNotes = new Map<string, store.Saved | null>();
 
   function swStart(e: MouseEvent) {
-    if (e.button !== 1 || !ready || switching || sw || tabs.ids.length < 2) return;
+    if (e.button !== 1 || !ready || switching || sw || fan || tabs.ids.length < 2) return;
     if ((e.target as Element).closest?.('.tabs, .tools, .pop, dialog, .contents')) return;
     e.preventDefault(); // no autoscroll
     const i = tabs.ids.indexOf(tabs.active);
@@ -481,7 +502,7 @@
   }
 
   function onWheel(e: WheelEvent) {
-    if (settings.readOnly) return;
+    if (settings.readOnly || fan) return;
     if (sw || touchTabs?.busy || e.ctrlKey || !ready) return;
     const k = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? innerHeight : 1;
     const dx = e.deltaX * k;
@@ -543,7 +564,7 @@
 
   async function newTab() {
     pop = '';
-    if (!ready || switching || previewing) return;
+    if (!ready || closingFlick || switching || previewing) return;
     const id = store.newTabId();
     tabs.ids.splice(tabs.ids.indexOf(tabs.active) + 1, 0, id);
     tabs.names[id] = '';
@@ -558,7 +579,7 @@
   async function closeTab(id = tabs.active) {
     if (settings.readOnly) return;
     pop = '';
-    if (!ready || switching || previewing || !tabs.ids.includes(id)) return;
+    if (!ready || closingFlick || switching || previewing || !tabs.ids.includes(id)) return;
     if (tabs.ids.length === 1) return toast("The last tab can't be closed");
     const title = (id === tabs.active ? store.title(ed.value) : tabs.names[id]) || 'Untitled';
     if (!confirm(`Close “${title}”?\n\nThis deletes the note from this browser and cannot be undone.`)) return;
@@ -571,6 +592,44 @@
     saveTabs();
     await store.remove(id).catch(() => {});
     toast('Tab closed');
+  }
+
+  async function flickCloseTab(id: string) {
+    if (settings.readOnly || closingFlick || switching || previewing || tabs.ids.length < 2 || !tabs.ids.includes(id)) return;
+    closingFlick = true;
+    try {
+      const index = tabs.ids.indexOf(id);
+      const note = id === tabs.active
+        ? { text: ed.value, sel: ed.selection[1], scroll: ed.scrollTop, updated: Date.now() }
+        : await store.load(id) ?? { text: '', sel: 0, updated: Date.now() };
+      const title = store.title(note.text) || 'Untitled';
+      if (id === tabs.active) await switchTo(tabs.ids[index + 1] ?? tabs.ids[index - 1]);
+      if (id === tabs.active) return;
+      await store.flushWrites();
+      const next = { ...tabs, ids: tabs.ids.filter(value => value !== id), names: { ...tabs.names } };
+      delete next.names[id];
+      await store.closeWithTabs(next, id);
+      tabs = next;
+      clearTimeout(closeUndoTimer);
+      if (closedNote) histories.delete(closedNote.id);
+      closedNote = { id, index, title, note };
+      closeUndoTimer = window.setTimeout(() => { histories.delete(id); closedNote = null; }, 4000);
+    } catch { toast('Could not close this tab. Your note is still saved.'); }
+    finally { closingFlick = false; }
+  }
+  async function undoFlickClose() {
+    if (!closedNote || closingFlick || switching || settings.readOnly) return;
+    closingFlick = true;
+    const closed = closedNote;
+    clearTimeout(closeUndoTimer);
+    try {
+      const next = { ...tabs, ids: [...tabs.ids], names: { ...tabs.names, [closed.id]: closed.title } };
+      next.ids.splice(Math.min(closed.index, next.ids.length), 0, closed.id);
+      await store.restoreWithTabs(next, closed.id, closed.note);
+      tabs = next; closedNote = null;
+      await switchTo(closed.id);
+    } catch { toast('Could not restore the tab. Try Undo again.'); }
+    finally { closingFlick = false; }
   }
 
   function clear() {
@@ -878,6 +937,7 @@
         })(),
       ]);
       const { wasm } = parser, { known, saved } = note;
+      fanWasm = wasm;
       z = parser.z;
       z.init(OPT_ALL);
       ed = new Editor(surface, z, {
@@ -970,11 +1030,15 @@
   <TabSwitcher ids={tabs.ids} names={tabs.names} index={sw.index} pos={sw.pos} x={sw.x} y={sw.y} />
 {/if}
 {#if ready}
-  <TabDots {toolbarWidth} ids={tabs.ids} active={sw ? tabs.ids[sw.index] : tabs.active} names={tabs.names} hush={typing && !pop} onpick={switchTo} onnew={newTab} onclose={closeTab} onbrowse={browseTabs} />
+  <TabDots {toolbarWidth} ids={tabs.ids} active={sw ? tabs.ids[sw.index] : tabs.active} names={tabs.names} hush={typing && !pop} onpick={switchTo} onnew={newTab} onclose={closeTab} onbrowse={browseTabs} onhold={holdBrowse} />
 {/if}
 
 {#if ready}
   <Dictation bind:this={dictation} capture={captureDictation} insert={insertDictation} focus={() => { if (!matchMedia('(pointer: coarse)').matches) ed?.focus(false); }} onactive={(active) => { dictating = active; if (active) typing = false; }} />
+{/if}
+
+{#if fan}
+  <TabFan ids={tabs.ids} names={tabs.names} active={tabs.active} anchor={fan.anchor} pointerId={fan.pointerId} currentText={() => ed.value} createPreview={createFanPreview} readOnly={settings.readOnly} onclose={flickCloseTab} onpick={switchTo} ondismiss={() => fan = null} />
 {/if}
 
 {#if browsingTabs}
@@ -982,7 +1046,7 @@
 {/if}
 
 <nav bind:clientWidth={toolbarWidth} class="tools" class:ready class:hush={typing && !pop && !dictating} aria-label="Tools">
-  <button class="mobile-primary browser-dot" aria-label="Browse tabs" title="Browse tabs" aria-haspopup="dialog" onclick={browseTabs}><span></span></button>
+  <button use:holdTabs={holdBrowse} class="mobile-primary browser-dot" aria-label="Browse tabs" title="Tap to browse tabs · Hold to preview" aria-haspopup="dialog" onclick={browseTabs}><span></span></button>
   <button class="mobile-primary" aria-label="New tab" title="New tab" onclick={newTab}><svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
   <button class:on={showContents} title="Contents ({M} .)" aria-label="Contents" aria-pressed={showContents} onclick={toggleOutline}>
     <svg class="i" viewBox="0 0 24 24"><path d="M4 6h16M4 12h10M4 18h13" /></svg>
@@ -1088,6 +1152,10 @@
 </nav>
 {#if pop}<button class="scrim" aria-label="Close" onclick={() => (pop = '')}></button>{/if}
 
+{#if ready && outline.length && !fan && !browsingTabs && !pop && !drawer && !dictating}
+  <ContentsScrubber connectEdge={(node) => touchTabs?.attachEdge(node)} headings={outline} locate={() => ed.offsetAtY(window.innerHeight * .33)} onbrowse={toggleOutline} onjump={(h) => { ed.scrollToOffset(h.off); drawer = false; }} />
+{/if}
+
 {#if ready && showContents}
   {#if narrow}<button class="contents-scrim" aria-label="Close contents" onclick={toggleOutline}></button>{/if}
   <Contents headings={outline} {scroller} {narrow} hush={typing} locate={(y) => ed.offsetAtY(y)} onjump={jump} />
@@ -1131,11 +1199,14 @@
     </div>
   </div>
 {/if}
-{#if updateState.message}
+{#if updateState.message && !fan}
   <div class="update-notice">
     <span role="status">{updateState.message}</span>
     {#if updateState.ready}<button onclick={applyUpdate}>Update now</button>{/if}
   </div>
+{/if}
+{#if closedNote && !fan}
+  <div class="close-undo" role="status"><span>Closed “{closedNote.title}”</span><button onclick={undoFlickClose} disabled={settings.readOnly}>Undo</button></div>
 {/if}
 {#if toastMsg}<div class="toast" role="status">{toastMsg}</div>{/if}
 
@@ -1286,6 +1357,9 @@
   .export-notice button:focus-visible { outline: 2px solid var(--tx); outline-offset: 3px; }
   .export-notice button { appearance: none; background: transparent; border: 0; font: inherit; cursor: pointer; flex-shrink: 0; padding: 6px; color: var(--tx); text-decoration: underline; text-underline-offset: 3px; }
   .app-version { padding: 8px 12px; color: var(--tx-3); font: 11px var(--mono); user-select: text; }
+  .close-undo { position: fixed; z-index: 75; left: 50%; bottom: calc(var(--bottom-chrome, 60px) + 16px); transform: translateX(-50%); max-width: calc(100% - 32px); display: flex; align-items: center; gap: 16px; padding: 4px 8px 4px 16px; border: 1px solid var(--ui); border-radius: 12px; background: var(--bg); color: var(--tx); box-shadow: var(--shadow); font: 13px var(--sans); }
+  .close-undo span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .close-undo button { min-height: 44px; border: 0; background: none; color: var(--accent); font: 600 13px var(--sans); padding: 8px; cursor: pointer; }
   .toast {
     position: absolute; left: 50%; bottom: 28px; transform: translateX(-50%); z-index: 50;
     padding: 8px 14px; border-radius: 9px; background: var(--tx-strong); color: var(--bg); font-size: 13px; box-shadow: var(--shadow);
@@ -1302,6 +1376,7 @@
   dialog form { text-align: right; margin-top: 14px; }
   dialog form button { padding: 6px 14px; border-radius: 8px; border: 1px solid var(--ui); background: var(--bg-2); cursor: pointer; font-size: 13px; }
   .mobile-actions, .tools > .mobile-primary { display: none; }
+  .browser-dot { touch-action: none; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
   .browser-dot span { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 5px color-mix(in srgb, var(--accent) 8%, transparent); }
   .contents-scrim { position: absolute; inset: 0; z-index: 29; border: 0; background: #100f0f30; }
   .toast { max-width: calc(100% - 32px); overflow-wrap: anywhere; }

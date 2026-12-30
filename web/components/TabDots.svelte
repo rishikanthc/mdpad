@@ -4,6 +4,7 @@
   // switch, middle-click to close; the pinned + opens a new tab.
   // Alt 1…9, 0 or a two-finger horizontal swipe switch too (App.svelte).
   import { onMount, tick } from 'svelte';
+  import { holdTabs, type HoldTabs } from '../lib/navigation/hold-tabs';
 
   let nav: HTMLElement;
   function revealActive() {
@@ -44,6 +45,7 @@
     onnew,
     onclose,
     onbrowse,
+    onhold,
   }: {
     ids: string[];
     active: string;
@@ -54,6 +56,7 @@
     onnew: () => void;
     onclose: (id: string) => void;
     onbrowse: () => void;
+    onhold: HoldTabs;
   } = $props();
 
   /** The shortcut for tab k: Alt 1 … Alt 9, then Alt 0. */
@@ -61,7 +64,7 @@
 </script>
 
 <nav style:--tools-width={`${toolbarWidth}px`} class="tabs" class:hush class:single={ids.length === 1} aria-label="Tabs">
-  <button class="browse" aria-label="Browse tabs" title="Browse tabs" aria-haspopup="dialog" onclick={onbrowse}><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="6" height="6" rx="1.5"/><rect x="14" y="4" width="6" height="6" rx="1.5"/><rect x="4" y="14" width="6" height="6" rx="1.5"/><rect x="14" y="14" width="6" height="6" rx="1.5"/></svg></button>
+  <button use:holdTabs={onhold} class="browse" aria-label="Browse tabs" title="Tap to browse tabs · Hold to preview" aria-haspopup="dialog" onclick={onbrowse}><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="6" height="6" rx="1.5"/><rect x="14" y="4" width="6" height="6" rx="1.5"/><rect x="4" y="14" width="6" height="6" rx="1.5"/><rect x="14" y="14" width="6" height="6" rx="1.5"/></svg></button>
   <div class="tab-strip" bind:this={nav}>
   {#each ids as id, k (id)}
     <button
@@ -99,7 +102,7 @@
     padding: 0 5px;
     transition: opacity 0.3s ease;
   }
-  .browse { flex: 0 0 30px; color: var(--tx-2); }
+  .browse { touch-action: none; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; flex: 0 0 30px; color: var(--tx-2); }
   .browse svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.4; }
   .tab-strip { display: flex; align-items: center; min-width: 0; overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; scrollbar-width: none; position: relative; }
   .tab-strip::-webkit-scrollbar { display: none; }

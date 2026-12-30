@@ -36,6 +36,22 @@ export class TouchTabs {
     window.visualViewport?.addEventListener('resize', this.cancel);
     document.addEventListener('visibilitychange', this.hidden);
   }
+  /** Share an edge control with horizontal paging; vertical movement still
+   * belongs to the control. No synthetic events or duplicate gesture state. */
+  attachEdge(el: HTMLElement) {
+    el.addEventListener('touchstart', this.start, { passive: true });
+    el.addEventListener('touchmove', this.move, { passive: false });
+    el.addEventListener('touchend', this.end);
+    el.addEventListener('touchcancel', this.cancel);
+    el.addEventListener('click', this.click, true);
+    return () => {
+      el.removeEventListener('touchstart', this.start);
+      el.removeEventListener('touchmove', this.move);
+      el.removeEventListener('touchend', this.end);
+      el.removeEventListener('touchcancel', this.cancel);
+      el.removeEventListener('click', this.click, true);
+    };
+  }
   get busy() { return !!this.drag || this.settling; }
   async refresh() {
     if (this.disposed) return;
@@ -81,7 +97,7 @@ export class TouchTabs {
     if (event.touches.length !== 1) { this.cancel(); return; }
     if (this.busy || !this.options.enabled()) return;
     const target = event.target as Element;
-    if (target.closest('button, input, textarea, select')) return;
+    if (target.closest('button, input, textarea, select') && !target.closest('.toc-edge')) return;
     // Editing tables belong entirely to the browser's text/scroll gestures:
     // tap places the caret, drag pans, and a held finger selects text. Never
     // take over at an edge (including tables that currently fit the viewport).

@@ -55,12 +55,13 @@ async function store(mode: IDBTransactionMode) {
 
 // Request success is not a durable save: wait for the transaction to commit.
 const writes = new Set<Promise<void>>();
-function writeRecords(records: [string, unknown][]): Promise<void> {
+function writeRecords(records: [string, unknown][], removals: string[] = []): Promise<void> {
   const pending = (async () => {
     const database = await db();
     await new Promise<void>((resolve, reject) => {
       const tx = database.transaction(STORE, 'readwrite');
       for (const [key, value] of records) tx.objectStore(STORE).put(value, key);
+      for (const key of removals) tx.objectStore(STORE).delete(key);
       tx.oncomplete = () => resolve();
       tx.onabort = tx.onerror = () => reject(tx.error ?? new Error('Could not save notes'));
     });
@@ -101,6 +102,14 @@ export async function load(id = KEY): Promise<Saved | null> {
 
 export async function save(id: string, v: Saved) {
   await writeRecords([[id, v]]);
+}
+
+/** Commit tab membership and its note together, including Undo restoration. */
+export async function closeWithTabs(tabs: Tabs, id: string) {
+  await writeRecords([[TABS, JSON.parse(JSON.stringify(tabs))]], [id]);
+}
+export async function restoreWithTabs(tabs: Tabs, id: string, note: Saved) {
+  await writeRecords([[TABS, JSON.parse(JSON.stringify(tabs))], [id, JSON.parse(JSON.stringify(note))]]);
 }
 
 export async function remove(id: string) {

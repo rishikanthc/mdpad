@@ -59,6 +59,14 @@ jobs:
           node tests/tab-browser.mjs webkit
           node tests/desktop-tabs.mjs
           node tests/desktop-tabs.mjs webkit
+      - name: Verify experimental tab and contents gestures
+        run: |
+          node tests/tab-fan.mjs
+          node tests/tab-fan.mjs webkit
+          node tests/tab-flick.mjs
+          node tests/tab-flick.mjs webkit
+          node tests/toc-scrubber.mjs
+          node tests/toc-scrubber.mjs webkit
       - name: Verify text size and Markdown diagram paste
         run: |
           node tests/text-size-paste.mjs

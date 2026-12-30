@@ -222,3 +222,11 @@ button { touch-action: manipulation; }
 .reading-controls button:hover { background: var(--bg-2); }
 .reading-controls button:disabled { opacity: .35; cursor: default; }
 @media (max-width: 63.99rem) { .reading-controls { bottom: calc(74px + env(safe-area-inset-bottom)); } }
+
+/* iOS can extend an existing document selection underneath a captured pointer.
+   Suppress native selection/callouts only for the lifetime of a tab gesture. */
+:root.tab-gesture, :root.tab-gesture * {
+  -webkit-user-select: none !important;
+  user-select: none !important;
+  -webkit-touch-callout: none !important;
+}
