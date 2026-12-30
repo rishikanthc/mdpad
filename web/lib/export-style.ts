@@ -44,6 +44,7 @@ export function epubStyle(mode: Mode, density: Density) {
   const head = mode === 'serif' ? 'Onest' : body;
   const leading = { compact: 1.5, balanced: 1.65, loose: 1.85 }[density];
   return fontNames(mode).map(n => `@font-face{font-family:"${n.replace(/-(Bold)?(Italic)?$/, '')}";src:url("fonts/${n}.ttf");font-style:${n.endsWith('Italic')?'italic':'normal'};font-weight:${n.includes('Bold') ? 700 : 400}}`).join('\n') + `
+mark{color:inherit;background:#fff2a8;}
 body{font-family:"${body}",serif;line-height:${leading};margin:0 5%;color:#40352e;}
 p{margin:0 0 .95em;orphans:3;widows:3;}h1,h2,h3,h4,h5,h6{font-family:"${head}",sans-serif;font-weight:600;line-height:1.25;color:#2d241f;page-break-after:avoid;break-after:avoid;margin:1.8em 0 .65em;}h1{font-size:2.1em;}h2{font-size:1.5em;}h3{font-size:1.15em;}
 a{color:#205ea6;}code,pre{font-family:"GeistMono",monospace;font-size:.85em;}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#f6f3ee;padding:1em;border-radius:.2em;}blockquote{margin:1.2em 0;padding:0 1em;border-left:2px solid #ded8ce;color:#746b63;}

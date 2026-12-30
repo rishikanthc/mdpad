@@ -328,7 +328,7 @@ const Span = struct { s: u32, e: u32, cls: Cls, ord: u32, aux_s: u32 = 0, aux_e:
 
 const Cls = enum(u8) {
     // elements (revealable)
-    em, strong, del, code, link, img, math, wiki, fn_, xref, attrspan,
+    em, strong, del, mark, code, link, img, math, wiki, fn_, xref, attrspan,
     // the rest
     mk, lm, html, url, info, attr, ent, callout, bu, ol, tk, tkx, fnl, cm, xt,
     // syntax highlighting in fenced code, one per zmd highlight kind
@@ -342,6 +342,7 @@ const Cls = enum(u8) {
             .em => "el em",
             .strong => "el strong",
             .del => "el del",
+            .mark => "el mark",
             .code => "el code",
             .link => "el link",
             .img => "el img",
@@ -691,11 +692,12 @@ fn collectLive(sg: Seg) !void {
                 // The id(s), which the editor looks up (see `number` in editor.ts).
                 try addSpan(n.off, n.off + n.len, .xt);
             },
-            .emph, .strong, .strikethrough, .code_span, .math_span, .wikilink, .footnote_ref, .autolink, .link, .image, .span => {
+            .emph, .strong, .strikethrough, .highlight, .code_span, .math_span, .wikilink, .footnote_ref, .autolink, .link, .image, .span => {
                 const cls: Cls = switch (n.kind) {
                     .emph => .em,
                     .strong => .strong,
                     .strikethrough => .del,
+                    .highlight => .mark,
                     .code_span => .code,
                     .math_span => .math,
                     .wikilink => .wiki,

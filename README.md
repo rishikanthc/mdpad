@@ -52,7 +52,7 @@ and testing a Homebrew package before publication.
 
 ## Run locally
 
-You need **Node.js 24** and **Zig 0.17.1**. On macOS, Zig is available through
+You need **Node.js 24**, **Zig 0.17.1**, and **Python 3**. On macOS, Zig is available through
 Homebrew:
 
 ```sh
@@ -71,6 +71,8 @@ The parser is pinned to **zmd v0.3.1**, the release distributed by
 You do not need a separate zmd checkout. `brew install rishikanthc/tap/zmd`
 installs its native CLI and library; mdpad instead compiles the same release's
 Zig source to WebAssembly because the Homebrew binary cannot run in a browser.
+`scripts/prepare-zmd.py` adds mdpad’s highlight extension to a generated copy
+of the pinned sources; it never changes the dependency cache.
 The release URL and content hash are in `build.zig.zon`.
 
 ## Build and serve

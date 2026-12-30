@@ -177,10 +177,10 @@ export class Editor {
   }
 
   get scrollTop() {
-    return this.scroller.scrollTop / (this.locked ? Number(this.root.style.zoom) || 1 : 1);
+    return this.scroller.scrollTop / (this.locked ? Number(this.root.dataset.readingScale) || 1 : 1);
   }
   set scrollTop(v: number) {
-    this.scroller.scrollTop = v * (this.locked ? Number(this.root.style.zoom) || 1 : 1);
+    this.scroller.scrollTop = v * (this.locked ? Number(this.root.dataset.readingScale) || 1 : 1);
   }
 
   setOptions(opts: number) {
@@ -1060,6 +1060,18 @@ export class Editor {
       const seg = bw.parentElement as SegEl;
       this.root.focus({ preventScroll: true });
       this.select(this.start(seg._i), undefined, false);
+      return;
+    }
+    const mw = t.closest('.mw');
+    if (mw) {
+      e.preventDefault();
+      const source = mw.previousElementSibling;
+      const seg = mw.closest('.seg') as SegEl;
+      if (source && seg) {
+        const delimiter = source.querySelector('.mk')?.textContent?.length ?? 1;
+        this.root.focus({ preventScroll: true });
+        this.select(this.start(seg._i) + +source.getAttribute('data-a')! + delimiter, undefined, false);
+      }
       return;
     }
     const iw = t.closest('.iw');

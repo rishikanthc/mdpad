@@ -1163,7 +1163,7 @@
 
 <!-- svelte-ignore a11y_no_noninteractive_tabindex (A locked scroll region needs keyboard focus for arrow/PageDown scrolling.) -->
 <div class="scroll" class:ready bind:this={scroller} tabindex={settings.readOnly ? 0 : undefined} role="region" aria-label="Note viewport">
-  <div id="note-editor" bind:this={surface} data-placeholder="Start writing…" aria-label="Note"></div>
+  <div class="reading-stage"><div id="note-editor" bind:this={surface} data-placeholder="Start writing…" aria-label="Note"></div></div>
 </div>
 
 {#if ready}<TableScrollbar root={surface} {scroller} />{/if}

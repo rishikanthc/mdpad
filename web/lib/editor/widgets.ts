@@ -85,7 +85,7 @@ function texOf(el: Element): { tex: string; display: boolean } {
   let tex = '';
   let marks = '';
   for (const n of el.childNodes) {
-    if (n instanceof Element && n.classList.contains('mk')) marks += n.textContent;
+    if (n instanceof Element && n.classList.contains('mk')) { if (!marks) marks = n.textContent ?? ''; }
     else tex += n.textContent;
   }
   return { tex, display: marks.startsWith('$$') || marks.startsWith('\\[') };

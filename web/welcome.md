@@ -46,8 +46,8 @@ You can also close a tab from here. Move onto its card, **flick upwards and rele
 The right-edge swipe control is another experiment. The idea is similar to scrolling with a watch crown, except you're moving your finger vertically:
 
 1. Start on the slim handle at the right edge and move up or down to browse the headings. Your note stays where it is for now.
-2. Move left into the Contents panel. You can keep moving vertically inside it to adjust the selection.
-3. Release inside to jump to the highlighted section. If you don't want to jump, return to the right edge and release.
+2. Move left away from the edge. You can keep moving vertically to adjust the selection.
+3. Release to jump to the highlighted section. You don't need to finish inside the Contents panel. To cancel, return to the right edge and release.
 
 Faster swipes move through more headings. Holding near the top or bottom of the screen continues browsing. Branch lines and the parent heading path help distinguish sections from subsections. You can also just tap the handle to open the regular Contents list.
 
@@ -103,7 +103,7 @@ The examples below are part of this note. Click or tap into formatted text to se
 
 ### Text, lists, and links
 
-Write **bold**, *italic*, ~~struck-through~~, and `inline code`. Link to [mdpad](https://mdpad.ink). Use `#` for a heading, `##` for a section, and `###` for a subsection.
+Write **bold**, *italic*, ~~struck-through~~, ==highlighted text==, and `inline code`. Link to [mdpad](https://mdpad.ink). Use `#` for a heading, `##` for a section, and `###` for a subsection.
 
 - Start a list with a dash.
 - Press Enter to continue it.
@@ -131,7 +131,7 @@ const message = 'Hello';
 console.log(message);
 ```
 
-Inline math fits into a sentence: $e^{i\pi} + 1 = 0$. Put math between lines of `$$` for a display equation:
+Inline math fits into a sentence: $e^{i\pi} + 1 = 0$. Use `$...$` or `\(...\)` and tap the equation to edit its LaTeX. Put math between lines of `$$` for a display equation:
 
 $$
 \int_0^1 x^2\,dx = \tfrac13

@@ -10,7 +10,12 @@ pub fn build(b: *std.Build) void {
         .cpu_features_add = std.Target.wasm.featureSet(&.{ .simd128, .bulk_memory, .nontrapping_fptoint, .sign_ext }),
     });
 
-    const zmd = b.dependency("zmd", .{ .target = target, .optimize = optimize }).module("zmd");
+    const dependency = b.dependency("zmd", .{ .target = target, .optimize = optimize });
+    const prepare = b.addSystemCommand(&.{"python3"});
+    prepare.addFileArg(b.path("scripts/prepare-zmd.py"));
+    prepare.addDirectoryArg(dependency.path("src"));
+    const patched = prepare.addOutputDirectoryArg("zmd");
+    const zmd = b.createModule(.{ .root_source_file = patched.path(b, "root.zig"), .target = target, .optimize = optimize });
 
     const wasm = b.addExecutable(.{ .name = "zmd", .root_module = b.createModule(.{
         .root_source_file = b.path("src/wasm.zig"),

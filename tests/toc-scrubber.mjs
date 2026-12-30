@@ -51,5 +51,33 @@ try {
   before=await scroll();await touch('touchStart',376,350);await touch('touchMove',376,420);await page.locator('.toc-scrubber').waitFor();await touch('touchEnd');assert.equal(await scroll(),before);
   await touch('touchStart',376,350);await touch('touchMove',376,450);await touch('touchMove',290,450);const chosen=await page.locator('.toc-scrubber .chosen .heading-text').innerText();await touch('touchMove',290,530);await page.waitForFunction(previous=>document.querySelector('.toc-scrubber .chosen .heading-text')?.textContent!==previous,chosen);await touch('touchEnd');await page.waitForTimeout(200);assert(await scroll()>before);
  }
+ // With only three headings, a lower-edge gesture ends below the short panel.
+ await page.evaluate(()=>{
+  const ed=window.mdpad.ed;
+  ed.apply(0,ed.value.length,Array.from({length:3},(_,i)=>`## Short section ${i+1}\n\n${'Paragraph text. '.repeat(120)}\n\n`).join(''),[0,0]);
+  document.activeElement?.blur();document.querySelector('.scroll').scrollTop=0;
+ });
+ await page.waitForTimeout(100);
+ const lowStart=async()=>{await page.mouse.move(376,590);await page.mouse.down();await page.mouse.move(376,620);await page.locator('.toc-scrubber').waitFor()};
+ await lowStart();
+ await page.waitForFunction(()=>document.querySelector('.toc-scrubber .heading-text')?.textContent.includes('Short section'));
+ const shortPanel=await page.locator('.toc-scrubber').boundingBox();
+ assert(shortPanel.y+shortPanel.height<620,'release is below the preview panel');
+ await page.mouse.move(290,620);
+ assert(await page.locator('.toc-scrubber').evaluate(el=>el.classList.contains('armed')));
+ const shortTarget=await page.locator('.toc-scrubber .chosen .heading-text').innerText();
+ await page.mouse.up();await page.waitForTimeout(100);
+ const shortTop=await page.locator('.ed .ln').filter({hasText:shortTarget}).first().evaluate(el=>el.getBoundingClientRect().top-document.querySelector('.scroll').getBoundingClientRect().top);
+ assert(Math.abs(shortTop-80)<3,`inward release below panel must jump to ${shortTarget}, got ${shortTop}`);
+ before=await scroll();await lowStart();await page.mouse.move(290,620);await page.mouse.move(376,620);await page.mouse.up();
+ assert.equal(await scroll(),before,'returning to the edge below the panel still cancels');
+ if(engine===chromium){
+  await page.locator('.scroll').evaluate(el=>el.scrollTop=0);
+  const cdp=await context.newCDPSession(page);
+  const touch=(type,x,y)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:x===undefined?[]:[{x,y}]});
+  await touch('touchStart',376,590);await touch('touchMove',376,620);await page.locator('.toc-scrubber').waitFor();
+  await touch('touchMove',290,620);await touch('touchEnd');await page.waitForTimeout(100);
+  assert(await scroll()>0,'native touch release below the short panel commits');
+ }
  assert.deepEqual(errors,[]);console.log(`PASS ${engine.name()}: edge cancel, inward commit, return cancel, Escape, continuous browsing, keyboard fallback and touch.`);
 }finally{await browser.close();await server.close()}

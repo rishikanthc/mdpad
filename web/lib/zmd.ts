@@ -18,10 +18,12 @@ export const OPT = {
   deflists: 1 << 11,
   /** `[@id]` cross-references. */
   xrefs: 1 << 12,
+  /** `==highlighted text==`. */
+  highlight: 1 << 13,
 } as const;
 export type OptName = keyof typeof OPT;
 export const OPT_GFM = OPT.tables | OPT.strikethrough | OPT.tasklists | OPT.autolinks;
-export const OPT_ALL = 0x1fff;
+export const OPT_ALL = 0x3fff;
 
 /** What an edit replaced: segments [a, bOld) became [a, bNew). */
 export interface Change {

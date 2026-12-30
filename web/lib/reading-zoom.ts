@@ -8,6 +8,7 @@ export class ReadingZoom {
   private tap: { x: number; y: number; time: number } | null = null;
   private lastTap = { x: 0, y: 0, time: -Infinity };
   private observer: ResizeObserver;
+  private lastScroll = { x: -1, y: -1, remainderX: 0, remainderY: 0 };
   constructor(private viewport: HTMLElement, private page: HTMLElement, private changed: (percent: number) => void) {
     viewport.addEventListener('touchstart', this.start, {passive:false});
     viewport.addEventListener('touchmove', this.move, {passive:false});
@@ -17,6 +18,7 @@ export class ReadingZoom {
     viewport.addEventListener('dblclick', this.doubleClick);
     this.observer = new ResizeObserver(() => this.layout());
     this.observer.observe(viewport);
+    this.observer.observe(page);
   }
   enable(value: boolean) {
     if (this.enabled) this.reset();
@@ -24,47 +26,47 @@ export class ReadingZoom {
     this.cancel();
     this.lastTap.time = -Infinity;
     this.scale = 1;
+    this.lastScroll = { x: -1, y: -1, remainderX: 0, remainderY: 0 };
     this.layout();
     this.viewport.scrollLeft = 0;
     this.changed(100);
   }
   private layout() {
     this.viewport.classList.toggle('reading', this.enabled);
+    const stage = this.page.parentElement!;
     this.page.style.width = this.enabled ? `${this.viewport.clientWidth}px` : '';
-    this.page.style.zoom = this.enabled ? String(this.scale) : '';
+    this.page.style.minHeight = this.enabled ? `${this.viewport.clientHeight}px` : '';
+    // Transform one fixed-layout surface. CSS zoom participates in layout and
+    // text sizing in WebKit; it cannot guarantee uniform inline geometry.
+    this.page.style.transform = this.enabled ? `scale(${this.scale})` : '';
+    this.page.dataset.readingScale = String(this.enabled ? this.scale : 1);
+    stage.style.width = this.enabled ? `${Math.max(this.viewport.clientWidth, this.viewport.clientWidth * this.scale)}px` : '';
+    stage.style.height = this.enabled && this.scale !== 1 ? `${Math.ceil(this.page.offsetHeight * this.scale)}px` : '';
+    this.page.style.left = this.enabled ? `${Math.max(0, this.viewport.clientWidth * (1 - this.scale) / 2)}px` : '';
   }
   set(percent: number, x = this.viewport.clientWidth / 2, y = this.viewport.clientHeight / 2) {
     if (!this.enabled || !Number.isFinite(percent)) return;
     const scale = Math.max(.5, Math.min(2, percent / 100));
     if (scale === this.scale) return;
-    const ratio = scale / this.scale;
     const viewportRect = this.viewport.getBoundingClientRect();
-    const pageRect = this.page.getBoundingClientRect();
-    // Anchor to rendered content, not a scroll-height ratio: zoom can change
-    // viewport-relative padding and browser scroll anchoring independently.
-    const screenY = viewportRect.top + y;
-    let line = document.elementFromPoint(viewportRect.left + x, screenY)?.closest<HTMLElement>('.ln');
-    if (!line || !this.page.contains(line)) {
-      line = null;
-      // A center point in a paragraph gap still needs a content anchor.
-      for (const candidate of this.page.querySelectorAll<HTMLElement>('.ln')) {
-        if (!candidate.getBoundingClientRect().height) continue;
-        line = candidate;
-        if (candidate.getBoundingClientRect().bottom >= screenY) break;
-      }
-    }
-    const lineRect = line?.getBoundingClientRect();
-    const within = lineRect ? (viewportRect.top + y - lineRect.top) / lineRect.height : 0;
-    const contentX = (viewportRect.left + x - pageRect.left) / this.scale;
-    const top = (this.viewport.scrollTop + y) * ratio - y;
+    const before = this.page.getBoundingClientRect();
+    // WebKit can round scroll positions to whole pixels. Carry the fraction
+    // across zoom frames, but discard it after an independent pan/scroll.
+    const remainderX = this.viewport.scrollLeft === this.lastScroll.x ? this.lastScroll.remainderX : 0;
+    const remainderY = this.viewport.scrollTop === this.lastScroll.y ? this.lastScroll.remainderY : 0;
+    const anchorX = (viewportRect.left + x - before.left + remainderX) / this.scale;
+    const anchorY = (viewportRect.top + y - before.top + remainderY) / this.scale;
     this.scale = scale;
     this.layout();
-    const nextPage = this.page.getBoundingClientRect();
-    this.viewport.scrollLeft += nextPage.left + contentX * scale - viewportRect.left - x;
-    if (line && lineRect) {
-      const next = line.getBoundingClientRect();
-      this.viewport.scrollTop += next.top + within * next.height - viewportRect.top - y;
-    } else this.viewport.scrollTop = top;
+    const after = this.page.getBoundingClientRect();
+    const targetX = Math.max(0, Math.min(this.viewport.scrollWidth - this.viewport.clientWidth,
+      this.viewport.scrollLeft + after.left + anchorX * scale - viewportRect.left - x));
+    const targetY = Math.max(0, Math.min(this.viewport.scrollHeight - this.viewport.clientHeight,
+      this.viewport.scrollTop + after.top + anchorY * scale - viewportRect.top - y));
+    this.viewport.scrollLeft = targetX;
+    this.viewport.scrollTop = targetY;
+    this.lastScroll = { x: this.viewport.scrollLeft, y: this.viewport.scrollTop,
+      remainderX: targetX - this.viewport.scrollLeft, remainderY: targetY - this.viewport.scrollTop };
     this.changed(Math.round(scale * 100));
   }
   private schedule(percent: number, x = this.viewport.clientWidth / 2, y = this.viewport.clientHeight / 2) {

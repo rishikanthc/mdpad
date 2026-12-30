@@ -32,7 +32,9 @@ jobs:
       - run: npm run check
       - run: npm run build
       - name: Verify parser and export options
-        run: node tests/options.ts
+        run: |
+          node tests/options.ts
+          node tests/highlight.ts
       - run: npm run fuzz -- 20000 42
       - run: npx playwright-core install --with-deps chromium webkit
       - name: Verify startup with stalled and failed fonts
@@ -71,12 +73,18 @@ jobs:
         run: |
           node tests/text-size-paste.mjs
           node tests/text-size-paste.mjs webkit
+          node tests/highlight.mjs
+          node tests/highlight.mjs webkit
+          node tests/inline-math.mjs
+          node tests/inline-math.mjs webkit
           node tests/diagram-layout.mjs
           node tests/diagram-layout.mjs webkit
       - name: Verify read-only lock and document zoom
         run: |
           node tests/read-only.mjs
           node tests/read-only.mjs webkit
+          node tests/read-only-layout.mjs
+          node tests/read-only-layout.mjs webkit
       - name: Verify mobile native input and saved whitespace
         run: node tests/mobile-input.mjs
       - name: Verify live dictation and concurrent editing

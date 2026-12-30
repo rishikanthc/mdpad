@@ -10,10 +10,10 @@
   let pointer = -1, originX = 0, originY = 0, lastY = 0, position = 0, lastTime = 0;
   let moved = false, frame = 0, previous = 0, edgeSince = 0;
   let handle: HTMLButtonElement;
-  let panel = $state<HTMLElement>();
-  function insidePanel(x: number, y: number) {
-    const box = panel?.getBoundingClientRect();
-    return !!box && x >= box.left && x <= box.right && y >= box.top && y <= box.bottom;
+  function isInward(x: number) {
+    // The preview is feedback, not a drop target. A short outline must work
+    // from the bottom of the screen just as well as a tall one.
+    return x >= 0 && x < handle.getBoundingClientRect().left - 8;
   }
   const tree = $derived.by(() => {
     const ancestors: Heading[] = [];
@@ -62,7 +62,7 @@
     }
     if (!active && Math.abs(e.clientY - originY) < 8) return;
     if (!active) { active = true; moved = true; previous = performance.now(); frame = requestAnimationFrame(tick); }
-    armed = insidePanel(e.clientX, e.clientY);
+    armed = isInward(e.clientX);
     // Horizontal position controls commitment; vertical movement always scrubs.
     const dy = e.clientY - lastY;
     const velocity = Math.abs(dy) / Math.max(16, e.timeStamp - lastTime);
@@ -72,9 +72,9 @@
   function up(e: PointerEvent) {
     if (e.pointerId !== pointer) return;
     e.preventDefault(); e.stopPropagation();
-    // Use the release location itself, including the entire visible panel.
+    // Only the horizontal release position matters; returning to the edge cancels.
     // A final pointerup need not have a preceding pointermove at that position.
-    const target = active && insidePanel(e.clientX, e.clientY) ? headings[selected] : null;
+    const target = active && isInward(e.clientX) ? headings[selected] : null;
     stop(); if (target) onjump(target);
   }
   onMount(() => {
@@ -89,7 +89,7 @@
 <button bind:this={handle} class="toc-edge" class:engaged={active} aria-label="Scrub contents" title="Slide vertically to browse sections; slide inward and release to jump" onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={stop} onlostpointercapture={stop} oncontextmenu={e => e.preventDefault()} onclick={e => { if (e.detail === 0 || !moved) onbrowse(); }}><span></span></button>
 {#if active}
   <div class="toc-shade" aria-hidden="true"></div>
-  <section bind:this={panel} class="toc-scrubber" class:armed aria-label="Section preview">
+  <section class="toc-scrubber" class:armed aria-label="Section preview">
     <header>Contents <span>{selected + 1} / {headings.length}</span></header>
     <div class="parent-path" title={tree[selected]?.parents}>{tree[selected]?.parents || 'Top-level sections'}</div>
     <ol>

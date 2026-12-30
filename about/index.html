@@ -20,7 +20,7 @@
 <style>
 :root {color-scheme:light dark;--bg:#fffcf0;--tx:#40352e;--muted:#6f6e69;--line:#e6e4d9;--link:#205ea6}
 @media(prefers-color-scheme:dark){:root{--bg:#100f0f;--tx:#adaaa1;--muted:#878580;--line:#282726;--link:#4385be}}
-*{box-sizing:border-box}html{background:var(--bg)}body{margin:0;color:var(--tx);font:17px/1.75 system-ui,-apple-system,sans-serif}main,header,footer{max-width:42rem;margin:auto;padding:24px max(24px,env(safe-area-inset-left))}header{display:flex;align-items:center;justify-content:space-between;gap:24px;padding-top:max(32px,env(safe-area-inset-top))}header img{vertical-align:middle;margin-right:8px}header a{color:var(--tx);text-decoration:none}h1{font-size:clamp(2rem,6vw,2.8rem);line-height:1.15;font-weight:600;letter-spacing:-.04em;margin:28px 0}h2{font-size:1.2rem;line-height:1.4;font-weight:600;margin:2.6rem 0 .6rem}p{margin:.7rem 0}a{color:var(--link);text-underline-offset:4px}a:focus-visible{outline:2px solid var(--link);outline-offset:5px}footer{border-top:1px solid var(--line);color:var(--muted);font-size:14px;padding-bottom:max(40px,env(safe-area-inset-bottom))}nav a{display:inline-block;margin:0 16px 12px 0}code{font-size:.9em}section{scroll-margin-top:24px}
+*{box-sizing:border-box}html{background:var(--bg)}body{margin:0;color:var(--tx);font:17px/1.52 'Inclusive Sans',ui-sans-serif,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif}main,header,footer{max-width:42rem;margin:auto;padding:24px max(24px,env(safe-area-inset-left))}header{display:flex;align-items:center;justify-content:space-between;gap:24px;padding-top:max(32px,env(safe-area-inset-top))}header img{vertical-align:middle;margin-right:8px}header a{color:var(--tx);text-decoration:none}h1{font-size:clamp(2rem,6vw,2.8rem);line-height:1.15;font-weight:600;letter-spacing:-.04em;margin:28px 0}h2{font-size:1.2rem;line-height:1.4;font-weight:600;margin:2.6rem 0 .6rem}p{margin:.7rem 0}a{color:var(--link);text-underline-offset:4px}a:focus-visible{outline:2px solid var(--link);outline-offset:5px}footer{border-top:1px solid var(--line);color:var(--muted);font-size:14px;padding-bottom:max(40px,env(safe-area-inset-bottom))}nav a{display:inline-block;margin:0 16px 12px 0}code{font-size:.9em}section{scroll-margin-top:24px}
 h3{font-size:1.05rem;margin:2rem 0 .5rem}li{margin:.4rem 0}pre{overflow-x:auto;padding:18px;background:var(--line);border-radius:10px;font-size:14px;line-height:1.6}code{overflow-wrap:anywhere}pre code{overflow-wrap:normal}table{display:block;overflow-x:auto;border-collapse:collapse;font-size:15px}th,td{padding:10px 14px;border:1px solid var(--line);text-align:left;min-width:110px}blockquote,.callout{margin:1.5rem 0;padding:4px 18px;border-left:3px solid var(--line)}figure{margin:1.5rem 0}.eq{overflow-x:auto;padding:16px 0}.math{font-family:serif}.footnotes{font-size:14px}hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
 </style>
 </head>
@@ -63,8 +63,8 @@ h3{font-size:1.05rem;margin:2rem 0 .5rem}li{margin:.4rem 0}pre{overflow-x:auto;p
 <p>The right-edge swipe control is another experiment. The idea is similar to scrolling with a watch crown, except you're moving your finger vertically:</p>
 <ol>
 <li>Start on the slim handle at the right edge and move up or down to browse the headings. Your note stays where it is for now.</li>
-<li>Move left into the Contents panel. You can keep moving vertically inside it to adjust the selection.</li>
-<li>Release inside to jump to the highlighted section. If you don't want to jump, return to the right edge and release.</li>
+<li>Move left away from the edge. You can keep moving vertically to adjust the selection.</li>
+<li>Release to jump to the highlighted section. You don't need to finish inside the Contents panel. To cancel, return to the right edge and release.</li>
 </ol>
 <p>Faster swipes move through more headings. Holding near the top or bottom of the screen continues browsing. Branch lines and the parent heading path help distinguish sections from subsections. You can also just tap the handle to open the regular Contents list.</p>
 </section>
@@ -113,7 +113,7 @@ h3{font-size:1.05rem;margin:2rem 0 .5rem}li{margin:.4rem 0}pre{overflow-x:auto;p
 <h2>Markdown examples</h2>
 <p>The examples below are part of this note. Click or tap into formatted text to see its source, edit it, then move away to see the result.</p>
 <h3 id="s9-1">Text, lists, and links</h3>
-<p>Write <strong>bold</strong>, <em>italic</em>, <del>struck-through</del>, and <code>inline code</code>. Link to <a href="https://mdpad.ink">mdpad</a>. Use <code>#</code> for a heading, <code>##</code> for a section, and <code>###</code> for a subsection.</p>
+<p>Write <strong>bold</strong>, <em>italic</em>, <del>struck-through</del>, <mark>highlighted text</mark>, and <code>inline code</code>. Link to <a href="https://mdpad.ink">mdpad</a>. Use <code>#</code> for a heading, <code>##</code> for a section, and <code>###</code> for a subsection.</p>
 <ul>
 <li>Start a list with a dash.</li>
 <li>Press Enter to continue it.</li>
@@ -141,7 +141,7 @@ h3{font-size:1.05rem;margin:2rem 0 .5rem}li{margin:.4rem 0}pre{overflow-x:auto;p
 <pre><code class="language-javascript"><span class="hl-k">const</span> message = <span class="hl-s">'Hello'</span>;
 console.<span class="hl-f">log</span>(message);
 </code></pre>
-<p>Inline math fits into a sentence: <span class="math">e^{i\pi} + 1 = 0</span>. Put math between lines of <code>$$</code> for a display equation:</p>
+<p>Inline math fits into a sentence: <span class="math">e^{i\pi} + 1 = 0</span>. Use <code>$...$</code> or <code>\(...\)</code> and tap the equation to edit its LaTeX. Put math between lines of <code>$$</code> for a display equation:</p>
 <div class="eq"><div class="math">\int_0^1 x^2\,dx = \tfrac13</div></div>
 <h3 id="s9-3">Diagrams</h3>
 <p>Use a fenced <code>mermaid</code> block to draw a diagram. Click the diagram to edit its code, then move the cursor outside the block to render it again.</p>

@@ -544,3 +544,6 @@
 /* The app's compact handle remains available when system scrollbars hide. */
 :is(.sw:has(> .tb), .bw.t) { scrollbar-width: none; }
 :is(.sw:has(> .tb), .bw.t)::-webkit-scrollbar { display: none; }
+
+/* Inline highlights preserve text metrics and reveal their == markers on edit. */
+.el.mark { background: color-mix(in srgb, #f2ce57 40%, transparent); border-radius: 2px; box-decoration-break: clone; -webkit-box-decoration-break: clone; }

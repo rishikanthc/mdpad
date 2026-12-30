@@ -109,7 +109,7 @@ try {
   await desktop.getByRole('menuitemcheckbox',{name:'Lock read-only mode'}).click();
   await desktop.mouse.move(700,250);
   await desktop.keyboard.down('Control');await desktop.mouse.wheel(0,-200);await desktop.keyboard.up('Control');
-  await desktop.waitForFunction(()=>Number(document.querySelector('.ed').style.zoom)>1);
+  await desktop.waitForFunction(()=>Number(document.querySelector('.ed').dataset.readingScale)>1);
   assert.equal(await desktop.getByRole('button',{name:'Reset zoom'}).textContent(),'116%','Ctrl-wheel is gradual rather than jumping to the limit');
   await desktop.locator('.scroll').evaluate(s=>{s.scrollTop=0;s.scrollLeft=0;});
   await desktop.locator('.ln.h1').dblclick();
