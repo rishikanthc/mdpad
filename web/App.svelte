@@ -286,7 +286,7 @@
   const STEP = 32;
   /** `pos`: the pointer along the drum, in tabs (fractional, a little past
    *  the ends for the give there); `index`: the tab nearest it. */
-  let sw = $state<{ x: number; y: number; index: number; pos: number } | null>(null);
+  let sw = $state<{ x: number; y: number; index: number; pos: number; pinned: boolean } | null>(null);
   let previewing = false;
   let swOpening: Promise<void> | null = null;
   let swFrom = '';
@@ -300,9 +300,13 @@
     if (e.button !== 1 || !e.altKey || !ready || switching || sw || fan || tabs.ids.length < 2) return;
     if ((e.target as Element).closest?.('.tabs, .tools, .pop, dialog, .contents')) return;
     e.preventDefault(); // no autoscroll
+    openSwitcher(e.clientX, e.clientY, false);
+  }
+
+  function openSwitcher(x: number, y: number, pinned = true) {
     const i = tabs.ids.indexOf(tabs.active);
-    sw = { x: e.clientX, y: e.clientY, index: i, pos: i };
-    swY = e.clientY;
+    sw = { x, y, index: i, pos: i, pinned };
+    swY = y;
     dictation?.endSession();
     liveDictation = undefined;
     switching = true;
@@ -310,11 +314,11 @@
     swOpening = (async () => {
       dirty = true; // keep this tab's caret and scroll
       await save();
-      previewing = true;
       swFrom = swShown = tabs.active;
       swNotes.clear();
       swNotes.set(swFrom, { text: ed.value, sel: ed.selection[1], updated: 0, scroll: ed.scrollTop });
       await Promise.all(tabs.ids.filter((id) => id !== swFrom).map(async (id) => swNotes.set(id, await store.load(id).catch(() => null))));
+      previewing = true;
       swHist = ed.swapHistory(new History());
       swPreview();
     })();
@@ -411,14 +415,24 @@
     });
   }
   function onMouseUp(e: MouseEvent) {
-    if (e.button === 1 && sw) {
+    if (e.button === 1 && sw && !sw.pinned) {
       e.preventDefault(); // no middle-click paste
       swEnd();
     }
   }
+  function onSwitcherKey(e: KeyboardEvent) {
+    if (!sw) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    if (e.key === 'Escape') swEnd(true);
+    else if (e.key === 'Enter') swEnd();
+    else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') swMove(e.key === 'ArrowUp' ? -STEP : STEP);
+  }
   function onSwitcherWheel(e: WheelEvent) {
     if (!sw) return;
     e.preventDefault();
+    e.stopImmediatePropagation();
+    if (!e.deltaY) return;
     // A notch: exactly one detent along.
     const last = tabs.ids.length - 1;
     const i = Math.max(0, Math.min(last, sw.index + (e.deltaY > 0 ? 1 : -1)));
@@ -830,6 +844,7 @@
       { id: 'markup', label: 'All markup', icon: 'markup', checked: settings.raw, disabled: settings.readOnly, run: () => setRaw(!settings.raw) },
       { id: 'spellcheck', label: 'Spellcheck', icon: 'spellcheck', checked: settings.spellcheck, run: () => { settings.spellcheck = !settings.spellcheck; surface.spellcheck = settings.spellcheck; } },
     ] },
+    { id: 'tabs', label: 'Tabs', icon: 'tabs', disabled: tabs.ids.length < 2, run: openSwitcher },
     { id: 'theme', label: 'Theme', icon: 'theme', run: toggleTheme },
   ]);
 
@@ -888,9 +903,7 @@
       e.preventDefault();
       if (e.code === 'KeyT') toggleTheme();
       else setRaw(!settings.raw);
-    } else if (e.key === 'Escape' && sw) {
-      e.preventDefault();
-      swEnd(true);
+
     } else if (e.key === 'Escape' && !e.isComposing) {
       pop = '';
       if (surface?.contains(document.activeElement)) {
@@ -940,6 +953,7 @@
     document.addEventListener('visibilitychange', flush);
     window.addEventListener('pagehide', save);
     // Not passive: while the switcher is open the wheel steps through tabs instead of scrolling.
+    window.addEventListener('keydown', onSwitcherKey, true);
     window.addEventListener('wheel', onSwitcherWheel, { passive: false, capture: true });
     const cancelSwitch = () => swEnd(true);
     window.addEventListener('blur', cancelSwitch);
@@ -1028,6 +1042,7 @@
       window.removeEventListener('resize', fitViewport);
       document.removeEventListener('visibilitychange', flush);
       window.removeEventListener('pagehide', save);
+      window.removeEventListener('keydown', onSwitcherKey, true);
       window.removeEventListener('wheel', onSwitcherWheel, { capture: true });
       window.removeEventListener('blur', cancelSwitch);
       readingZoom?.destroy();
@@ -1046,6 +1061,8 @@
 <div class="progress" class:done={!busy} style:transform="scaleX({progress})" aria-hidden="true"></div>
 
 {#if sw}
+  <button class="switch-cover" aria-label="Choose previewed tab" onmousedown={(e) => e.preventDefault()} onclick={() => swEnd()} onauxclick={(e) => { if (e.button === 1 && sw?.pinned) swEnd(); }}></button>
+  {#if sw.pinned}<div class="switch-hint">Scroll to preview · Click to choose · Esc to cancel</div>{/if}
   <TabSwitcher ids={tabs.ids} names={tabs.names} index={sw.index} pos={sw.pos} x={sw.x} y={sw.y} />
 {/if}
 {#if ready}
@@ -1268,6 +1285,8 @@
 </div>
 
 <style>
+  .switch-cover { position: fixed; inset: 0; z-index: 58; border: 0; background: transparent; }
+  .switch-hint { position: fixed; z-index: 61; bottom: 20px; left: 50%; translate: -50% 0; padding: 8px 15px; background: var(--tx-strong); color: var(--bg); font-size: 12px; border-radius: 20px; pointer-events: none; white-space: nowrap; }
   .workspace { position: fixed; top: var(--viewport-top, 0px); left: 0; width: 100%; height: var(--viewport-height, 100dvh); isolation: isolate; overflow: hidden; background: var(--bg); }
   .scroll { position: absolute; inset: 0; overflow: auto; overscroll-behavior: contain; overscroll-behavior-x: none; opacity: 0; transition: opacity 0.35s ease; }
   .scroll.ready { opacity: 1; }

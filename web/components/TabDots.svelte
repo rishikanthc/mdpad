@@ -102,12 +102,14 @@
     padding: 0 5px;
     transition: opacity 0.3s ease;
   }
-  .browse { touch-action: none; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; flex: 0 0 30px; color: var(--tx-2); }
+  .browse { touch-action: none; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; color: var(--tx-2); }
   .browse svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.4; }
   .tab-strip { display: flex; align-items: center; min-width: 0; overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; scrollbar-width: none; position: relative; }
   .tab-strip::-webkit-scrollbar { display: none; }
   .dot { flex: 0 0 18px; }
-  .new { flex: 0 0 30px; }
+  /* WebKit uses width when sizing the shrink-to-fit nav, even when
+     flex-basis reserves more room for these two buttons. */
+  .browse, .new { width: 30px; flex: none; }
   .tabs.hush { opacity: 0; transition: opacity 0.6s ease; }
   .tabs.hush:hover, .tabs.hush:focus-within { opacity: 1; }
 
@@ -143,7 +145,7 @@
     .tabs { height: 44px; padding: 0; }
 
     .tabs.hush { opacity: 1; }
-    button, .dot, .new { flex: 0 0 44px; width: 44px; height: 44px; }
+    button, .browse, .dot, .new { flex: 0 0 44px; width: 44px; height: 44px; }
     .new svg { width: 16px; height: 16px; }
   }
   @media (max-width: 63.99rem) {

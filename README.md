@@ -20,22 +20,24 @@ still needs a connection; paste or upload an image to store it with your notes.
 
 ## Desktop quick actions
 
-Hold the middle mouse button over the note. Six fixed inner positions run clockwise
-from the top: **Read-only, Export, Type, Spacing, Writing, Theme**. Read-only and
+Hold the middle mouse button over the note. Seven fixed inner positions run clockwise
+from the top: **Read-only, Export, Type, Spacing, Writing, Tabs, Theme**. Read-only and
 theme toggle on release. Sliding toward a group immediately reveals its options
 on an outer arc with the same center; keep moving outward and release to choose.
 The inner ring stays visible and never moves when a submenu opens. Pull inward
 to select from the main ring again; return to the center or press Escape to cancel.
 There are no dwell timers, replacement menus, or third-level submenus.
 
-Only these 15 actions are included: PDF/EPUB/DOCX/LaTeX export, Serif/Sans,
+The 16 actions include: PDF/EPUB/DOCX/LaTeX export, Serif/Sans,
 Compact/Balanced/Loose spacing, focus, typewriter scrolling, all markup,
-spellcheck, read-only mode, and theme. Disabled actions retain their positions.
+spellcheck, read-only mode, tab switching, and theme. Disabled actions retain their positions.
 Near window edges, the entire menu shifts inward without rotating or reordering.
 
 **Alt /** (or **More → Quick actions**) opens the same menu for keyboard use:
 arrows move, Enter opens or selects, Backspace goes back, and Escape closes.
-**Alt + middle-hold**, then move up/down or scroll, retains tab previews.
+Sweep left to **Tabs** and release to open the carousel. Move up/down or scroll
+to preview, click or press Enter to choose, or press Escape to cancel.
+**Alt + middle-hold** opens the carousel directly and selects on release.
 
 ## Local app / Homebrew
 

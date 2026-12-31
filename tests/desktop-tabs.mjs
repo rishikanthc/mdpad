@@ -7,6 +7,12 @@ try {
   const page = await browser.newPage({viewport:{width:1440,height:900}});
   await page.goto(`http://127.0.0.1:${server.httpServer.address().port}`);
   await page.waitForSelector('.scroll.ready');
+  for (const count of [1,2,3]) {
+    if(count>1) await page.locator('.tabs .new').click();
+    await page.waitForFunction(n=>document.querySelectorAll('.tab-strip .dot').length===n,count);
+    assert(await page.locator('.tab-strip').evaluate(el=>el.clientWidth>=el.scrollWidth && el.clientWidth>0),
+      'all dots fit with '+count+' tabs');
+  }
   await page.evaluate(async()=>{
     const ids=Array.from({length:100},(_,i)=>`tab-${i}`);
     const db=await new Promise(resolve=>{const r=indexedDB.open('mdpad',2);r.onsuccess=()=>resolve(r.result);});

@@ -27,7 +27,7 @@ try {
   const pause = (ms=700) => page.waitForTimeout(ms);
   const move = (x,y) => page.mouse.move(x,y,{steps:18});
   const polar = async (angle,radius) => move(600+radius*Math.cos(angle*Math.PI/180),390+radius*Math.sin(angle*Math.PI/180));
-  await caption('Six fixed positions. Hold the middle button.');
+  await caption('Seven fixed positions. Hold the middle button.');
   await move(600,390);await page.mouse.down({button:'middle'});await pause(1300);
   await caption('Export expands outward immediately. The inner ring stays put.');
   await polar(-30,80);await page.getByRole('menu',{name:'Export',exact:true}).waitFor();await pause(1000);
@@ -39,9 +39,9 @@ try {
   await caption('Keep moving outward. Release on Loose to choose.');
   await polar(116,160);await pause(800);await page.mouse.up({button:'middle'});await pause(900);
   await caption('Theme is one short stroke. No submenu.');
-  await move(600,390);await page.mouse.down({button:'middle'});await pause(400);await polar(210,65);await pause(600);await page.mouse.up({button:'middle'});await pause(900);
+  await move(600,390);await page.mouse.down({button:'middle'});await pause(400);await polar(225,65);await pause(600);await page.mouse.up({button:'middle'});await pause(900);
   await caption('Writing options keep their own fixed outer positions');
-  await move(600,390);await page.mouse.down({button:'middle'});await polar(150,80);await page.getByRole('menu',{name:'Writing',exact:true}).waitFor();await pause(1100);
+  await move(600,390);await page.mouse.down({button:'middle'});await polar(135,80);await page.getByRole('menu',{name:'Writing',exact:true}).waitFor();await pause(1100);
   await caption('Return to center and release to cancel');
   await move(600,390);await pause(500);await page.mouse.up({button:'middle'});await pause(800);
   await caption('One hold → outward sweep → release. No waiting or extra click.');await move(950,580);await pause(1400);

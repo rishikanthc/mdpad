@@ -16,6 +16,7 @@
   const px = (r: number, a: number) => r * Math.cos(radians(a));
   const py = (r: number, a: number) => r * Math.sin(radians(a));
   const icons: Record<string, string> = {
+    tabs: 'M4 3h16M4 21h16M2 8h20v8H2z',
     lock: 'M5 10h14v11H5z M8 10V7a4 4 0 0 1 8 0v3 M12 15v2',
     unlock: 'M5 10h14v11H5z M8 10V7a4 4 0 0 1 8 0 M12 15v2',
     export: 'M12 3v12m-5-5 5 5 5-5 M4 15v5h16v-5',
@@ -72,7 +73,7 @@
     hit = { root: hit.parent, parent: -1, child: -1 };
     if (!held) focusItem();
   }
-  function commit() {
+  function commit(cx = x, cy = y) {
     if (!active || radialDisabled(active)) { if (held) close(true); return; }
     if (active.actions) {
       if (held) close(true);
@@ -80,7 +81,7 @@
       return;
     }
     const run = active.run;
-    close(true); run?.();
+    close(true); run?.(cx, cy);
   }
   function track(cx: number, cy: number) {
     // A shifted edge menu must never turn a tiny initial movement into a choice.
@@ -106,7 +107,7 @@
   function up(e: MouseEvent) {
     if (!opened || !held || e.button !== 1) return;
     e.preventDefault(); e.stopImmediatePropagation();
-    track(e.clientX, e.clientY); commit();
+    track(e.clientX, e.clientY); commit(e.clientX, e.clientY);
     if (opened) close(true);
   }
   function key(e: KeyboardEvent) {

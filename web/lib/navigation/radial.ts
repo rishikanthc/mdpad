@@ -5,7 +5,10 @@ export const DEAD_RADIUS = 24;
 export const CHILD_STEP = 26;
 export const OUTER_ENTER = 120;
 export const OUTER_EXIT = 110;
-export const radialAngle = (index: number, count: number) => -90 + index * 360 / count;
+// Keep the right half fixed and give Tabs the horizontal left stroke.
+const desktopAngles = [-90, -30, 30, 90, 135, 180, 225];
+export const radialAngle = (index: number, count: number) =>
+  count === desktopAngles.length ? desktopAngles[index] : -90 + index * 360 / count;
 export const childAngle = (base: number, index: number, count: number) => base + (index - (count - 1) / 2) * CHILD_STEP;
 export const angleDistance = (a: number, b: number) => Math.abs(((a - b + 1080 + 180) % 360) - 180);
 export function radialLayout(x: number, y: number, width: number, height: number) {
@@ -19,7 +22,7 @@ export type RadialAction = {
   icon: string;
   disabled?: boolean;
   checked?: boolean;
-  run?: () => void;
+  run?: (x: number, y: number) => void;
   actions?: RadialAction[];
 };
 export function radialDisabled(item: RadialAction): boolean {
