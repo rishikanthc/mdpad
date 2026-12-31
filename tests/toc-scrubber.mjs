@@ -66,7 +66,12 @@ try {
  await page.mouse.move(290,620);
  assert(await page.locator('.toc-scrubber').evaluate(el=>el.classList.contains('armed')));
  const shortTarget=await page.locator('.toc-scrubber .chosen .heading-text').innerText();
- await page.mouse.up();await page.waitForTimeout(100);
+ await page.mouse.up();
+ // Wait for the glide to finish, keeping the same landing tolerance.
+ await page.waitForFunction(label=>{
+   const heading=[...document.querySelectorAll('.ed .ln')].find(el=>el.textContent.includes(label));
+   return heading && Math.abs(heading.getBoundingClientRect().top-document.querySelector('.scroll').getBoundingClientRect().top-80)<3;
+ },shortTarget,{timeout:1000});
  const shortTop=await page.locator('.ed .ln').filter({hasText:shortTarget}).first().evaluate(el=>el.getBoundingClientRect().top-document.querySelector('.scroll').getBoundingClientRect().top);
  assert(Math.abs(shortTop-80)<3,`inward release below panel must jump to ${shortTarget}, got ${shortTop}`);
  before=await scroll();await lowStart();await page.mouse.move(290,620);await page.mouse.move(376,620);await page.mouse.up();

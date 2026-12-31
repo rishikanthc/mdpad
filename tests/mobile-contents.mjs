@@ -18,7 +18,7 @@ try {
     await page.getByRole('button', { name: 'Contents', exact: true }).click();
     await page.locator('.contents').getByRole('button', { name: 'Diagrams', exact: true }).click();
     await page.waitForSelector('.contents-scrim', { state: 'detached' });
-    assert(await page.locator('.scroll').evaluate(el => el.scrollTop > 0), 'heading tap scrolls the note');
+    await page.waitForFunction(() => document.querySelector('.scroll').scrollTop > 0, null, { timeout: 1000 });
 
     for (const [text, labels] of [
       ['# Short note\n\n## One\n\nText.\n\n## Two\n\nText.', ['One', 'Two']],

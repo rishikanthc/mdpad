@@ -112,6 +112,9 @@ export class Editor {
     root.addEventListener('cut', this.onCut);
     root.addEventListener('paste', this.onPaste);
     root.addEventListener('dragstart', this.onDragStart);
+    this.scroller.addEventListener('wheel', this.onWheel, { passive: false });
+    this.scroller.addEventListener('pointerdown', this.stopScroll, true);
+    this.scroller.addEventListener('keydown', this.stopScroll, true);
     // On the scroller: an image dropped in the margins goes in too.
     this.scroller.addEventListener('drop', this.onDrop);
     this.scroller.addEventListener('dragover', this.onDragOver);
@@ -135,6 +138,10 @@ export class Editor {
     cancelAnimationFrame(this.raf);
     if (this.slices) clearTimeout(this.slices.timer);
     this.mark?.remove();
+    this.stopScroll();
+    this.scroller.removeEventListener('wheel', this.onWheel);
+    this.scroller.removeEventListener('pointerdown', this.stopScroll, true);
+    this.scroller.removeEventListener('keydown', this.stopScroll, true);
     this.scroller.removeEventListener('drop', this.onDrop);
     this.scroller.removeEventListener('dragover', this.onDragOver);
     this.scroller.removeEventListener('dragleave', this.onDragLeave);
@@ -161,6 +168,7 @@ export class Editor {
 
   /** Replace the document (no undo). */
   load(text: string, sel = 0) {
+    this.stopScroll();
     text = text.replace(/\r\n?/g, '\n');
     this.text = text;
     this.hist.clear();
@@ -180,6 +188,7 @@ export class Editor {
     return this.scroller.scrollTop / (this.locked ? Number(this.root.dataset.readingScale) || 1 : 1);
   }
   set scrollTop(v: number) {
+    this.stopScroll();
     this.scroller.scrollTop = v * (this.locked ? Number(this.root.dataset.readingScale) || 1 : 1);
   }
 
@@ -273,13 +282,62 @@ export class Editor {
     this.o.onSelect?.(this.sel);
   }
 
+  private motionFrame = 0;
+  private wheelTarget: number | null = null;
+  private stopScroll = () => {
+    cancelAnimationFrame(this.motionFrame);
+    this.motionFrame = 0;
+    this.wheelTarget = null;
+  };
+
+  private glide(target: () => number, duration: number) {
+    this.stopScroll();
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      this.scroller.scrollTop = target();
+      return;
+    }
+    const from = this.scroller.scrollTop;
+    const start = performance.now();
+    const step = (now: number) => {
+      const t = Math.min(1, Math.max(0, (now - start) / duration));
+      this.scroller.scrollTop = from + (target() - from) * (1 - (1 - t) ** 3);
+      if (t < 1) this.motionFrame = requestAnimationFrame(step);
+      else this.stopScroll();
+    };
+    this.motionFrame = requestAnimationFrame(step);
+  }
+
+  private onWheel = (e: WheelEvent) => {
+    // Some mice report a fixed pixel notch. Leave continuous pixel streams,
+    // zoom and sideways swipes to the browser.
+    const mode = e.deltaMode;
+    const dy = e.deltaY;
+    const pixel = mode === WheelEvent.DOM_DELTA_PIXEL;
+    const notch = Math.abs(dy) === 100 || Math.abs(dy) === 120;
+    if (!e.cancelable || e.defaultPrevented || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey ||
+        e.deltaX || !dy || (pixel && !notch) ||
+        matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      this.stopScroll();
+      return;
+    }
+    const view = this.scroller;
+    const unit = pixel ? 1 : mode === WheelEvent.DOM_DELTA_PAGE ? view.clientHeight : parseFloat(getComputedStyle(this.root).lineHeight);
+    const top = Math.max(0, Math.min(view.scrollHeight - view.clientHeight, (this.wheelTarget ?? view.scrollTop) + dy * unit));
+    e.preventDefault();
+    this.glide(() => top, 125);
+    this.wheelTarget = top;
+  };
+
   /** Scroll so that offset `at` is near the top. */
   scrollToOffset(at: number) {
     const [node] = this.pointAt(at);
     const el = node instanceof Element ? node : node.parentElement!;
     const line = el.closest('.ln') ?? el;
-    const top = line.getBoundingClientRect().top - this.scroller.getBoundingClientRect().top + this.scroller.scrollTop;
-    this.scroller.scrollTop = Math.max(0, top - 80);
+    // Offscreen chunks can change height as they enter the viewport.
+    this.glide(() => {
+      const top = line.getBoundingClientRect().top - this.scroller.getBoundingClientRect().top + this.scroller.scrollTop;
+      return Math.max(0, Math.min(top - 80, this.scroller.scrollHeight - this.scroller.clientHeight));
+    }, 165);
   }
 
   /** The text offset of what sits at window height `y` (client px) in the
@@ -735,11 +793,11 @@ export class Editor {
   }
 
   private queueScroll() {
-    if (this.scrollQueued) return;
+    if (this.scrollQueued || this.motionFrame) return;
     this.scrollQueued = true;
     this.raf = requestAnimationFrame(() => {
       this.scrollQueued = false;
-      this.scrollToCaret();
+      if (!this.motionFrame) this.scrollToCaret();
     });
   }
 
@@ -756,7 +814,8 @@ export class Editor {
     const box = this.scroller.getBoundingClientRect();
     if (this.typewriter && !this.viaPointer) {
       const d = (rect.top + rect.bottom) / 2 - (box.top + box.height * 0.4);
-      if (Math.abs(d) > 2) this.scroller.scrollTop += d;
+      const top = Math.max(0, this.scroller.scrollTop + d);
+      if (Math.abs(top - this.scroller.scrollTop) > 2) this.glide(() => top, 95);
       return;
     }
     const m = Math.min(60, box.height / 4);
@@ -778,9 +837,27 @@ export class Editor {
     });
   };
 
+  private selectedTables = new Set<Element>();
+
+  // Rendered tables are non-selectable widgets. Native selection paint can
+  // stop at the prose column even when the range spans the entire table.
+  private highlightTables(ds: Selection | null) {
+    const next = new Set<Element>();
+    if (ds && !ds.isCollapsed && ds.rangeCount && this.root.contains(ds.anchorNode) && this.root.contains(ds.focusNode)) {
+      const range = ds.getRangeAt(0);
+      for (const table of this.root.querySelectorAll('.bw.t')) {
+        if (range.intersectsNode(table)) next.add(table);
+      }
+    }
+    for (const table of this.selectedTables) if (!next.has(table)) table.classList.remove('in-selection');
+    for (const table of next) if (!this.selectedTables.has(table)) table.classList.add('in-selection');
+    this.selectedTables = next;
+  }
+
   private syncSelection() {
     if (this.composing) return;
     const ds = document.getSelection();
+    if (this.selectedTables.size || (ds && !ds.isCollapsed)) this.highlightTables(ds);
     if (!ds || !this.root.contains(ds.focusNode)) return;
     const s = this.domSel();
     if (!s) return;
@@ -849,6 +926,7 @@ export class Editor {
   }
 
   private onBeforeInput = (e: InputEvent) => {
+    this.stopScroll();
     if (this.locked) { e.preventDefault(); return; }
     const t = e.inputType;
     if (this.composing || e.isComposing || t === 'insertCompositionText' || t === 'deleteCompositionText' || t === 'insertFromComposition') return;
@@ -1049,7 +1127,7 @@ export class Editor {
 
   private onMouseDown = (e: MouseEvent) => {
     if (this.locked) return;
-    if (e.button === 1) return; // the middle button is the app's (hold to switch tabs)
+    if (e.button === 1) return; // the middle button is the app's (quick actions / Alt: tab previews)
     this.viaPointer = true;
     const t = e.target as Element;
     this.hist.break();

@@ -264,7 +264,14 @@ await page.waitForTimeout(400);
 const ops = await page.evaluate(() => [...document.querySelectorAll('.ed .seg')].filter((s) => s.textContent).map((s) => getComputedStyle(s).opacity));
 ok(ops.length === 3 && ops[1] === '1' && ops[0] !== '1' && ops[2] !== '1', 'focus mode dims other blocks', ops);
 await page.evaluate(() => document.querySelector('.ed').classList.remove('focus'));
+await setText('# Title\n\n' + 'Paragraph.\n\n'.repeat(80), 0);
+const titleOffset = () => page.evaluate(() => {
+  const title = document.querySelector('.ed .h1');
+  return title.getBoundingClientRect().top - document.querySelector('.ed').getBoundingClientRect().top;
+});
+const normalTop = await titleOffset();
 await page.evaluate(() => { window.mdpad.ed.typewriter = true; document.querySelector('.ed').classList.add('tw'); });
+ok(await titleOffset() === normalTop, 'typewriter preserves the opening title margin');
 await setText(Array.from({ length: 80 }, (_, i) => 'line ' + i).join('\n'), 0);
 await page.evaluate(() => window.mdpad.ed.select(window.mdpad.ed.value.indexOf('line 40')));
 await page.keyboard.type('x');

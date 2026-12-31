@@ -1,0 +1,52 @@
+// Silent, reproducible walkthrough using a fresh browser profile and sample note.
+import { preview } from 'vite';
+import { chromium } from 'playwright-core';
+import { mkdir } from 'node:fs/promises';
+const output = '/tmp/mdpad-radial-demo';
+await mkdir(output, { recursive: true });
+const server = await preview({ preview: { host: '127.0.0.1', port: 0 } });
+const browser = await chromium.launch();
+try {
+  const context = await browser.newContext({ viewport: { width: 1100, height: 760 }, recordVideo: { dir: output, size: { width: 1100, height: 760 } } });
+  const page = await context.newPage();
+  await page.goto(`http://127.0.0.1:${server.httpServer.address().port}`);
+  await page.waitForSelector('.scroll.ready');
+  await page.evaluate(() => {
+    const text = '# A little room to think\n\nGood ideas deserve quiet tools.\n\nKeep your hands where the work is. Choose a typeface, adjust the spacing, or export your note—all from one small menu.\n\n## Today’s notes\n\n- Make the next step obvious\n- Keep the page calm\n- Leave room for discovery\n';
+    window.mdpad.ed.apply(0, window.mdpad.ed.value.length, text, [0, 0]); window.mdpad.ed.focus();
+    const start = text.indexOf('quiet tools'); window.mdpad.ed.select(start, start + 11);
+    const caption = document.createElement('div'); caption.id = 'demo-caption';
+    caption.style.cssText = 'position:fixed;left:50%;top:48px;transform:translateX(-50%);z-index:9999;padding:9px 18px;border-radius:30px;background:var(--tx);color:var(--bg);font:12px var(--sans);white-space:nowrap;pointer-events:none';
+    document.body.append(caption);
+    const cursor = document.createElement('div'); cursor.id = 'demo-cursor';
+    cursor.style.cssText = 'position:fixed;left:0;top:0;z-index:10000;width:10px;height:10px;border:2px solid var(--bg);border-radius:50%;background:var(--accent);box-shadow:0 0 0 1px var(--accent);pointer-events:none;translate:-50% -50%';
+    document.body.append(cursor);
+    window.addEventListener('mousemove', e => { cursor.style.left = `${e.clientX}px`; cursor.style.top = `${e.clientY}px`; }, true);
+  });
+  const caption = text => page.evaluate(text => document.getElementById('demo-caption').textContent = text, text);
+  const pause = (ms=700) => page.waitForTimeout(ms);
+  const move = (x,y) => page.mouse.move(x,y,{steps:18});
+  const polar = async (angle,radius) => move(600+radius*Math.cos(angle*Math.PI/180),390+radius*Math.sin(angle*Math.PI/180));
+  await caption('Six fixed positions. Hold the middle button.');
+  await move(600,390);await page.mouse.down({button:'middle'});await pause(1300);
+  await caption('Export expands outward immediately. The inner ring stays put.');
+  await polar(-30,80);await page.getByRole('menu',{name:'Export',exact:true}).waitFor();await pause(1000);
+  await polar(-69,160);await pause(1000);
+  await page.screenshot({path:'/tmp/mdpad-concentric-radial.png'});
+  await caption('Pull inward to return to the main ring');
+  await polar(-30,80);await pause(800);
+  await polar(90,80);await page.getByRole('menu',{name:'Spacing',exact:true}).waitFor();await pause(900);
+  await caption('Keep moving outward. Release on Loose to choose.');
+  await polar(116,160);await pause(800);await page.mouse.up({button:'middle'});await pause(900);
+  await caption('Theme is one short stroke. No submenu.');
+  await move(600,390);await page.mouse.down({button:'middle'});await pause(400);await polar(210,65);await pause(600);await page.mouse.up({button:'middle'});await pause(900);
+  await caption('Writing options keep their own fixed outer positions');
+  await move(600,390);await page.mouse.down({button:'middle'});await polar(150,80);await page.getByRole('menu',{name:'Writing',exact:true}).waitFor();await pause(1100);
+  await caption('Return to center and release to cancel');
+  await move(600,390);await pause(500);await page.mouse.up({button:'middle'});await pause(800);
+  await caption('One hold → outward sweep → release. No waiting or extra click.');await move(950,580);await pause(1400);
+  const video = page.video();
+  await context.close();
+  await video.saveAs(`${output}/radial-menu-demo.webm`);
+  console.log(`${output}/radial-menu-demo.webm`);
+} finally { await browser.close(); await server.close(); }

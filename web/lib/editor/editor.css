@@ -474,6 +474,8 @@
 }
 .sw:not(.on) > .bw.t.wide { width: max(100%, var(--bleed)); }
 .bw.t { white-space: normal; }
+.bw.t.in-selection table { background: var(--sel); }
+.bw.t.in-selection table ::selection { background: transparent; }
 .bw.t table { display: table; width: 100%; max-width: none; margin: 6px 0; }
 .bw.t td { overflow-wrap: anywhere; }
 .bw th, .bw td { padding: 7px 18px 7px 0; text-align: left; border-bottom: 1px solid var(--ui); vertical-align: top; }
@@ -533,8 +535,9 @@
 :is(.ed, .preview-ed).focus .seg { transition: opacity 0.25s ease; will-change: opacity; }
 :is(.ed, .preview-ed).focus.focused .seg:not(.on) { opacity: 0.28; }
 
-/* ---- typewriter scrolling: room for the first line to reach 40% ---- */
-:is(.ed, .preview-ed).tw { padding-top: 40vh; padding-bottom: 60vh; }
+/* Keep the normal opening margin. Only the last line needs extra room
+   below it to reach the typewriter position. */
+:is(.ed, .preview-ed).tw { padding-bottom: 60vh; }
 
 /* ---- interactive things point ---- */
 .el.link:not(.on), .el.wiki:not(.on), :is(.ed, .preview-ed) .fn:not(.on), .el.xref[data-label]:not(.on), .el.img, .iw, .tk { cursor: pointer; }

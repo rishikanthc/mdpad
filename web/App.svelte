@@ -20,6 +20,8 @@
   import TableScrollbar from './components/TableScrollbar.svelte';
   import TabDots from './components/TabDots.svelte';
   import TabSwitcher from './components/TabSwitcher.svelte';
+  import RadialMenu from './components/RadialMenu.svelte';
+  import type { RadialAction } from './lib/navigation/radial';
   import welcome from './welcome.md?raw';
   import { ReadingZoom } from './lib/reading-zoom';
 
@@ -224,7 +226,7 @@
     });
   }
 
-  let switching = false;
+  let switching = $state(false);
   /** A switch asked for while another was under way: done right after it. */
   let queued: string | null = null;
   let queueDone: Promise<void> | null = null;
@@ -273,7 +275,7 @@
 
   // ------------------------------------------------------------ hold to switch
 
-  // Hold the middle button (the scroll wheel): the carousel opens at the
+  // Hold Alt + the middle button (the scroll wheel): the carousel opens at the
   // pointer. Moving the pointer up or down (or turning the wheel) steps
   // through the tabs, and the editor shows each one as it's reached, live.
   // Releasing makes the selected tab the active one; Escape, or the window
@@ -295,7 +297,7 @@
   const swNotes = new Map<string, store.Saved | null>();
 
   function swStart(e: MouseEvent) {
-    if (e.button !== 1 || !ready || switching || sw || fan || tabs.ids.length < 2) return;
+    if (e.button !== 1 || !e.altKey || !ready || switching || sw || fan || tabs.ids.length < 2) return;
     if ((e.target as Element).closest?.('.tabs, .tools, .pop, dialog, .contents')) return;
     e.preventDefault(); // no autoscroll
     const i = tabs.ids.indexOf(tabs.active);
@@ -388,7 +390,7 @@
 
   function onMouseDown(e: MouseEvent) {
     const t = e.target as Element;
-    // The middle button is the tab switcher's, even with one tab: never the
+    // The middle button belongs to quick actions (Alt: tab switcher), never the
     // browser's autoscroll or paste, which take the caret away.
     if (e.button === 1 && !t.closest?.('a[href], input, textarea')) e.preventDefault();
     // Clicking the chrome (buttons, menus, dots, the rail, the count) leaves
@@ -814,6 +816,23 @@
     if (on) ed.focus();
   }
 
+  let radial = $state<RadialMenu>();
+  const radialGroups: RadialAction[] = $derived([
+    { id: 'read', label: settings.readOnly ? 'Unlock' : 'Read-only', icon: settings.readOnly ? 'unlock' : 'lock', checked: settings.readOnly, run: toggleReadOnly },
+    { label: 'Export', icon: 'export', actions: (['pdf', 'epub', 'docx', 'latex'] as const).map(format => ({
+      id: format, label: format === 'latex' ? 'LaTeX .zip' : format.toUpperCase(), icon: 'file', disabled: !!exportStatus || sharing, run: () => { void exportDocument(format); },
+    })) },
+    { label: 'Type', icon: 'type', actions: MODES.map(([m, label]) => ({ id: m, label, icon: m, checked: settings.mode === m, run: () => { void setMode(m); } })) },
+    { label: 'Spacing', icon: 'balanced', actions: DENSITIES.map(([d, label]) => ({ id: d, label, icon: d, checked: settings.density === d, run: () => setDensity(d) })) },
+    { label: 'Writing', icon: 'writing', actions: [
+      { id: 'focus', label: 'Focus', icon: 'focus', checked: settings.focus, run: () => setFocus(!settings.focus) },
+      { id: 'typewriter', label: 'Typewriter', icon: 'typewriter', checked: settings.typewriter, run: () => setTypewriter(!settings.typewriter) },
+      { id: 'markup', label: 'All markup', icon: 'markup', checked: settings.raw, disabled: settings.readOnly, run: () => setRaw(!settings.raw) },
+      { id: 'spellcheck', label: 'Spellcheck', icon: 'spellcheck', checked: settings.spellcheck, run: () => { settings.spellcheck = !settings.spellcheck; surface.spellcheck = settings.spellcheck; } },
+    ] },
+    { id: 'theme', label: 'Theme', icon: 'theme', run: toggleTheme },
+  ]);
+
   let mx = 0;
   let my = 0;
   function onMouseMove(e: MouseEvent) {
@@ -834,7 +853,7 @@
   }
 
   function jump(h: Heading) {
-    ed.focus();
+    ed.focus(false);
     ed.select(h.off, h.off, false);
     ed.scrollToOffset(h.off);
     drawer = false;
@@ -1018,7 +1037,7 @@
   });
 </script>
 
-<svelte:window onkeydown={onKey} onmousemove={onMouseMove} onmousedown={onMouseDown} onmouseup={onMouseUp} onauxclick={(e) => (sw || e.button === 1) && e.preventDefault()} onwheel={onWheel} ontouchstart={onTouchStart} ontouchmove={onTouchMove} ondragover={onWindowDrag} ondrop={onWindowDrag} onfocusout={onFocusOut} />
+<svelte:window onkeydown={onKey} onmousemove={onMouseMove} onmousedown={onMouseDown} onmouseup={onMouseUp} onauxclick={(e) => (sw || (e.button === 1 && !(e.target as Element).closest('a[href], input, textarea'))) && e.preventDefault()} onwheel={onWheel} ontouchstart={onTouchStart} ontouchmove={onTouchMove} ondragover={onWindowDrag} ondrop={onWindowDrag} onfocusout={onFocusOut} />
 
 <div class="workspace" class:touch-editing={touchEditing}>
 {#if !ready && !error}
@@ -1030,6 +1049,7 @@
   <TabSwitcher ids={tabs.ids} names={tabs.names} index={sw.index} pos={sw.pos} x={sw.x} y={sw.y} />
 {/if}
 {#if ready}
+  <RadialMenu bind:this={radial} groups={radialGroups} enabled={!busy && !switching && !sw && !fan && !browsingTabs && !dictating && !pop && !drawer} onopen={() => { pop = ''; typing = false; }} />
   <TabDots {toolbarWidth} ids={tabs.ids} active={sw ? tabs.ids[sw.index] : tabs.active} names={tabs.names} hush={typing && !pop} onpick={switchTo} onnew={newTab} onclose={closeTab} onbrowse={browseTabs} onhold={holdBrowse} />
 {/if}
 
@@ -1142,6 +1162,7 @@
       <hr />
       <button role="menuitem" onclick={() => { pop = ''; toggleTheme(); }}>Toggle theme <kbd>Alt T</kbd></button>
       <button role="menuitem" onclick={() => { pop = ''; dictation?.showSettings(); }}>Dictation settings</button>
+      <button role="menuitem" onclick={() => { pop = ''; requestAnimationFrame(() => radial?.open()); }}>Quick actions <kbd>Alt /</kbd></button>
       <button role="menuitem" onclick={() => { pop = ''; help.showModal(); }}>Keyboard shortcuts</button>
       <hr />
       <a role="menuitem" href="./about/" target="_blank" rel="noopener">About mdpad <span aria-hidden="true">↗</span></a>
@@ -1183,9 +1204,15 @@
   <div class="fatal"><p>mdpad couldn't start: {error}</p><button onclick={() => location.reload()}>Try again</button></div>
 {/if}
 {#if exportStatus || exportError || exportFile}
-  <div class="export-notice" class:failed={!!exportError}>
+  <div class="export-notice" class:prepared={!!exportFile}>
     <div class="export-message" role={exportError ? 'alert' : 'status'}>
-      {#if exportStatus || sharing}<span class="export-spinner" aria-hidden="true"></span>{/if}
+      {#if exportStatus || sharing}
+        <span class="export-spinner" aria-hidden="true"></span>
+      {:else if exportFile && !exportError}
+        <svg class="file-ready" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M8.5 14.5l2.5 2.5 5-5"/>
+        </svg>
+      {/if}
       <span>{exportError || (sharing ? 'Choose a destination in the share sheet…' : exportStatus || 'Ready to save')}
         {#if exportFile}<small>{exportFile.name}</small>{/if}
       </span>
@@ -1228,7 +1255,9 @@
       <tr><td><kbd>{M} S</kbd> <kbd>{M} ⇧ S</kbd></td><td>Save now, download .md</td></tr>
       <tr><td><kbd>Alt 1</kbd>…<kbd>9</kbd> <kbd>0</kbd></td><td>Go to tab 1…9, 10</td></tr>
       <tr><td>Swipe ⟷ (two fingers on trackpad)</td><td>Next, previous tab</td></tr>
-      <tr><td>Hold middle button, move ↕</td><td>Flip through tabs; release to pick</td></tr>
+      <tr><td>Hold middle button, sweep</td><td>Sweep outward for options, release to choose</td></tr>
+      <tr><td><kbd>Alt /</kbd></td><td>Quick actions with arrow keys and Enter</td></tr>
+      <tr><td><kbd>Alt</kbd> + hold middle button, move ↕</td><td>Flip through tabs; release to pick</td></tr>
       <tr><td><kbd>Alt N</kbd> <kbd>Alt W</kbd></td><td>New tab, close tab</td></tr>
       <tr><td><kbd>Alt T</kbd></td><td>Toggle theme</td></tr>
     </tbody>
@@ -1344,18 +1373,41 @@
   .update-notice { position: fixed; z-index: 210; top: calc(62px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); width: min(440px, calc(100vw - 32px)); display: flex; align-items: center; gap: 12px; padding: 12px 16px; border: 1px solid var(--ui); border-radius: 12px; background: var(--bg); color: var(--tx); box-shadow: 0 8px 32px #0001; font-size: 13px; }
   .update-notice span { flex: 1; }
   .update-notice button { flex-shrink: 0; font: inherit; border: 0; border-radius: 6px; padding: 8px 12px; min-height: 44px; background: var(--ui); color: var(--tx); cursor: pointer; }
-  .export-notice { position: fixed; z-index: 200; bottom: calc(24px + env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 24px; width: min(480px, calc(100vw - 32px)); padding: 14px 18px; border: 1px solid var(--ui); border-radius: 12px; background: var(--bg); color: var(--tx); box-shadow: 0 8px 32px #0001; font-size: 13px; line-height: 1.5; }
-  .export-notice { flex-wrap: wrap; gap: 12px; }
-  .export-message { display: flex; align-items: center; gap: 10px; flex: 1 1 200px; min-width: 0; overflow-wrap: anywhere; }
-  .export-message small { display: block; color: var(--tx-2); font-size: 12px; }
-  .export-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
-  .export-spinner { width: 14px; height: 14px; flex-shrink: 0; border: 2px solid var(--ui); border-top-color: var(--tx); border-radius: 50%; animation: export-spin 1s linear infinite; }
+  .export-notice {
+    position: fixed; z-index: 200; bottom: calc(24px + env(safe-area-inset-bottom)); left: 50%; translate: -50% 0;
+    display: flex; flex-wrap: wrap; align-items: center; gap: 14px;
+    width: min(480px, calc(100vw - 32px)); padding: 16px;
+    background: var(--bg); color: var(--tx); border: 1px solid var(--ui); border-radius: 14px;
+    box-shadow: 0 6px 24px #100f0f24; font-size: 13px; line-height: 1.4;
+  }
+  .export-notice.prepared {
+    background: var(--tx-strong); color: var(--bg); border-color: transparent;
+    box-shadow: 0 8px 32px #100f0f33, 0 2px 6px #100f0f1a;
+  }
+  .export-message { display: flex; align-items: center; gap: 12px; flex: 1 1 200px; min-width: 0; overflow-wrap: anywhere; }
+  .prepared .export-message { font-size: 15px; font-weight: 600; }
+  .file-ready { flex: none; width: 26px; height: 26px; color: color-mix(in srgb, var(--accent) 50%, var(--bg)); }
+  .export-message small { display: block; margin-top: 3px; font-size: 12px; font-weight: 400; opacity: .82; }
+  .export-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+  .prepared .export-actions { width: 100%; }
+  .export-spinner { width: 14px; height: 14px; flex-shrink: 0; border: 2px solid var(--ui); border-top-color: currentColor; border-radius: 50%; animation: export-spin 1s linear infinite; }
   @keyframes export-spin { to { transform: rotate(360deg); } }
   @media (prefers-reduced-motion: reduce) { .export-spinner { animation: none; } }
-  .export-notice button.share-file { background: var(--ui); border-radius: 6px; padding: 8px 12px; text-decoration: none; }
+  .export-notice button { appearance: none; background: transparent; border: 0; border-radius: 8px; font: inherit; cursor: pointer; padding: 9px 10px; color: inherit; }
+  .export-notice button.share-file {
+    background: color-mix(in srgb, var(--accent) 40%, var(--bg)); color: var(--tx-strong);
+    font-weight: 600; padding-inline: 14px;
+  }
+  .prepared button:last-child { margin-left: auto; opacity: .8; }
+  .export-notice button:enabled:hover { text-decoration: underline; text-underline-offset: 3px; opacity: 1; }
   .export-notice button:disabled { opacity: .5; cursor: default; }
-  .export-notice button:focus-visible { outline: 2px solid var(--tx); outline-offset: 3px; }
-  .export-notice button { appearance: none; background: transparent; border: 0; font: inherit; cursor: pointer; flex-shrink: 0; padding: 6px; color: var(--tx); text-decoration: underline; text-underline-offset: 3px; }
+  .export-notice button:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+  @media (pointer: coarse) { .export-notice button { min-height: 44px; } }
+  @media (max-width: 375px) { .export-notice button.share-file { flex-basis: 100%; } }
+  @media (prefers-reduced-motion: no-preference) {
+    .export-notice.prepared { animation: save-ready 200ms cubic-bezier(.2,.8,.2,1); }
+  }
+  @keyframes save-ready { from { opacity: .6; transform: translateY(12px); } }
   .app-version { padding: 8px 12px; color: var(--tx-3); font: 11px var(--mono); user-select: text; }
   .close-undo { position: fixed; z-index: 75; left: 50%; bottom: calc(var(--bottom-chrome, 60px) + 16px); transform: translateX(-50%); max-width: calc(100% - 32px); display: flex; align-items: center; gap: 16px; padding: 4px 8px 4px 16px; border: 1px solid var(--ui); border-radius: 12px; background: var(--bg); color: var(--tx); box-shadow: var(--shadow); font: 13px var(--sans); }
   .close-undo span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -1435,4 +1487,23 @@
   .touch-editing .scroll { bottom: 0; }
   .touch-editing .tools, .touch-editing .count, .touch-editing :global(.tabs) { visibility: hidden; pointer-events: none; }
   .muted { color: var(--tx-3); font-size: 12.5px; }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .workspace { transition: background-color 180ms ease; }
+    .tools > button, .anchor > button {
+      transition: color 120ms, background-color 120ms, scale 140ms cubic-bezier(.2,.8,.2,1);
+    }
+    .tools > button:enabled:active, .anchor > button:enabled:active { scale: .92; transition-duration: 55ms; }
+    .pop button, .pop label, .pop a { transition: background-color 100ms, color 100ms, box-shadow 140ms; }
+    .pop:not([hidden]), dialog[open], .close-undo {
+      animation: appear 155ms cubic-bezier(.2,.8,.2,1);
+    }
+    .pop { transform-origin: top right; }
+    @media (max-width: 63.99rem) { .pop { transform-origin: bottom right; } }
+  }
+  @keyframes appear { from { opacity: .55; scale: .98; } }
+  @media (prefers-reduced-motion: reduce) {
+    .workspace .tools, .workspace .count, .scroll, .progress, .switch, .switch::after,
+    .tools > button, .anchor > button { transition: none; }
+  }
 </style>
