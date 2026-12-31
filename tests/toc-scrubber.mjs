@@ -13,15 +13,16 @@ try {
   await new Promise(r=>{const t=db.transaction('kv','readwrite'),s=t.objectStore('kv');s.put({ids:['toc'],active:'toc',names:{toc:'Sections'}},'tabs');s.put({text:Array.from({length:40},(_,i)=>`## Section ${i+1}\n\n${'Paragraph text. '.repeat(50)}\n\n`).join(''),sel:0,scroll:0,updated:1},'toc');t.oncomplete=r});db.close();
  });await page.reload();await page.waitForSelector('.toc-edge');
  const scroll=()=>page.locator('.scroll').evaluate(e=>e.scrollTop);
+ const settle=()=>page.waitForFunction(()=>!window.mdpad.ed.motionFrame,null,{timeout:1500});
  const start=async()=>{await page.mouse.move(376,350);await page.mouse.down();await page.mouse.move(376,390,{steps:5});await page.locator('.toc-scrubber').waitFor()};
  let before=await scroll();await start();await page.mouse.move(376,510,{steps:8});assert.equal(await scroll(),before);await page.mouse.up();assert.equal(await page.locator('.toc-scrubber').count(),0);assert.equal(await scroll(),before);
- await start();await page.mouse.move(376,510,{steps:8});const label=await page.locator('.toc-scrubber .chosen .heading-text').innerText();await page.mouse.move(290,510);assert(await page.locator('.toc-scrubber').evaluate(e=>e.classList.contains('armed')));await page.mouse.up();await page.waitForTimeout(200);assert(await scroll()>before);assert.notEqual(label,'Section 1');
+ await start();await page.mouse.move(376,510,{steps:8});const label=await page.locator('.toc-scrubber .chosen .heading-text').innerText();await page.mouse.move(290,510);assert(await page.locator('.toc-scrubber').evaluate(e=>e.classList.contains('armed')));await page.mouse.up();await settle();assert(await scroll()>before);assert.notEqual(label,'Section 1');
  // The visible right side of the panel must commit too, not just its center.
  before=await scroll();await start();
  const panel=await page.locator('.toc-scrubber').boundingBox();
  await page.mouse.move(panel.x+panel.width-8,panel.y+panel.height/2);
  const destination=await page.locator('.toc-scrubber .chosen .heading-text').innerText();
- await page.mouse.up();await page.waitForTimeout(200);
+ await page.mouse.up();await settle();
  const headingTop=await page.locator('.ed .ln').filter({hasText:destination}).first().evaluate(el=>el.getBoundingClientRect().top-document.querySelector('.scroll').getBoundingClientRect().top);
  assert(Math.abs(headingTop-80)<3,`release inside panel should land on ${destination}, got y=${headingTop}`);
  // A focused editor can recheck its caret after an iOS keyboard/viewport change.
@@ -29,7 +30,7 @@ try {
  await page.evaluate(()=>{window.mdpad.ed.focus();window.mdpad.ed.select(0)});
  await page.waitForTimeout(100);await start();await page.mouse.move(290,510,{steps:8});
  const focusedDestination=await page.locator('.toc-scrubber .chosen .heading-text').innerText();
- await page.mouse.up();await page.evaluate(()=>window.mdpad.ed.ensureCaretVisible());await page.waitForTimeout(200);
+ await page.mouse.up();await page.evaluate(()=>window.mdpad.ed.ensureCaretVisible());await settle();
  const focusedTop=await page.locator('.ed .ln').filter({hasText:focusedDestination}).first().evaluate(el=>el.getBoundingClientRect().top-document.querySelector('.scroll').getBoundingClientRect().top);
  assert(Math.abs(focusedTop-80)<3,`focused release should stay on ${focusedDestination}, got y=${focusedTop}`);
  await page.evaluate(()=>document.activeElement?.blur());
@@ -40,7 +41,7 @@ try {
  const down=Number((await page.locator('.toc-scrubber header span').innerText()).split('/')[0]);assert(down>inside);
  await page.mouse.move(290,450,{steps:5});
  const up=Number((await page.locator('.toc-scrubber header span').innerText()).split('/')[0]);assert(up<down);
- assert.equal(await scroll(),before);await page.mouse.up();await page.waitForTimeout(200);assert(await scroll()>before);
+ assert.equal(await scroll(),before);await page.mouse.up();await settle();assert(await scroll()>before);
  before=await scroll();await start();await page.mouse.move(290,430);await page.mouse.move(376,430);await page.mouse.up();assert.equal(await scroll(),before);
  await start();await page.keyboard.press('Escape');await page.mouse.up();assert.equal(await page.locator('.toc-scrubber').count(),0);
  await start();await page.mouse.move(376,760);await page.waitForTimeout(2200);const n=await page.locator('.toc-scrubber header span').innerText();assert(Number(n.split('/')[0])>10);await page.mouse.up();
@@ -49,7 +50,7 @@ try {
  if(engine===chromium){
   const cdp=await context.newCDPSession(page);const touch=(type,x,y)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:x===undefined?[]:[{x,y}]});
   before=await scroll();await touch('touchStart',376,350);await touch('touchMove',376,420);await page.locator('.toc-scrubber').waitFor();await touch('touchEnd');assert.equal(await scroll(),before);
-  await touch('touchStart',376,350);await touch('touchMove',376,450);await touch('touchMove',290,450);const chosen=await page.locator('.toc-scrubber .chosen .heading-text').innerText();await touch('touchMove',290,530);await page.waitForFunction(previous=>document.querySelector('.toc-scrubber .chosen .heading-text')?.textContent!==previous,chosen);await touch('touchEnd');await page.waitForTimeout(200);assert(await scroll()>before);
+  await touch('touchStart',376,350);await touch('touchMove',376,450);await touch('touchMove',290,450);const chosen=await page.locator('.toc-scrubber .chosen .heading-text').innerText();await touch('touchMove',290,530);await page.waitForFunction(previous=>document.querySelector('.toc-scrubber .chosen .heading-text')?.textContent!==previous,chosen);await touch('touchEnd');await settle();assert(await scroll()>before);
  }
  // With only three headings, a lower-edge gesture ends below the short panel.
  await page.evaluate(()=>{
@@ -67,11 +68,9 @@ try {
  assert(await page.locator('.toc-scrubber').evaluate(el=>el.classList.contains('armed')));
  const shortTarget=await page.locator('.toc-scrubber .chosen .heading-text').innerText();
  await page.mouse.up();
- // Wait for the glide to finish, keeping the same landing tolerance.
- await page.waitForFunction(label=>{
-   const heading=[...document.querySelectorAll('.ed .ln')].find(el=>el.textContent.includes(label));
-   return heading && Math.abs(heading.getBoundingClientRect().top-document.querySelector('.scroll').getBoundingClientRect().top-80)<3;
- },shortTarget,{timeout:1000});
+ // The next gesture checks for zero movement. Wait for the final frame,
+ // not just the first frame within the heading tolerance.
+ await settle();
  const shortTop=await page.locator('.ed .ln').filter({hasText:shortTarget}).first().evaluate(el=>el.getBoundingClientRect().top-document.querySelector('.scroll').getBoundingClientRect().top);
  assert(Math.abs(shortTop-80)<3,`inward release below panel must jump to ${shortTarget}, got ${shortTop}`);
  before=await scroll();await lowStart();await page.mouse.move(290,620);await page.mouse.move(376,620);await page.mouse.up();
