@@ -9,7 +9,9 @@ try {
   await page.waitForSelector('.scroll.ready');
   for (const count of [1,2,3]) {
     if(count>1) await page.locator('.tabs .new').click();
-    await page.waitForFunction(n=>document.querySelectorAll('.tab-strip .dot').length===n,count);
+    // The dot appears before switchTo saves the new tab list. Wait for
+    // activation so that save cannot overwrite the next fixture.
+    await page.locator(`.tab-strip .dot:nth-child(${count})[aria-current="page"]`).waitFor();
     assert(await page.locator('.tab-strip').evaluate(el=>el.clientWidth>=el.scrollWidth && el.clientWidth>0),
       'all dots fit with '+count+' tabs');
   }
@@ -24,6 +26,7 @@ try {
     });db.close();
   });
   await page.reload();await page.waitForSelector('.scroll.ready');
+  assert.equal(await page.locator('.tab-strip .dot').count(),100,'loaded the full overflow fixture');
   for (const width of [1440,1024,1920]) {
     await page.setViewportSize({width,height:900});
     await page.waitForTimeout(100);
